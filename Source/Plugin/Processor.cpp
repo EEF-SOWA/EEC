@@ -152,10 +152,14 @@ void EecProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
         else
             t.externalLoad = kExternalWeight * std::sqrt (std::max (0.0, agg.otherChannelPower))
                            / eec::kLoadReference;
+
+        const double loadUnits = isBus ? (double) agg.liveChannels / 8.0 : t.externalLoad / 3.0;
+        consoleLoad.store ((float) std::clamp (loadUnits, 0.0, 1.0));
     }
     else
     {
         liveChannels.store (0);
+        consoleLoad.store (0.0f);
     }
 
     // Crosstalk is a console-wide property: it follows the Interaction knob and
@@ -191,6 +195,11 @@ void EecProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     power = numCh > 0 ? power / numCh : 0.0;
     // Bus slots only heartbeat; their own level must not count as channel load.
     link.publish ((linkOn && ! isBus) ? (float) power : 0.0f, now);
+
+    float peak = 0.0f;
+    for (int s = 0; s < numCh; ++s)
+        peak = std::max (peak, buffer.getMagnitude (s, 0, numSamples));
+    outputPeak.store (std::isfinite (peak) ? peak : 0.0f);
 }
 
 void EecProcessor::timerCallback()

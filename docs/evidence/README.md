@@ -8,12 +8,13 @@ Oversampler / RtGuard fixes that are not in a tag yet), pluginval 1.0.4.
 
 | Product | VST3 binary sha256 |
 |---|---|
-| EEC | d0ddbc0ed32e915319c374f6483847a950d3746f9adab2d5e368b8f8d2d6be21 |
-| EEC Bus | 04c371a7690a7c3986fa28bd6929d61c5c26d2523d3aa9ddf899a64dafa6dc0f |
+| EEC | 1ec0438a9de33b757deb316f763a414d46f2108a711fe29750382ad3eeedaad3 |
+| EEC Bus | ec2a9bd06ab8f36fcecb4612b080e168665106bfcbaccad38aa7b6b13611c4b4 |
 
 shasum -a 256 "<bundle>.vst3/Contents/MacOS/<binary>" on the Release build. Both
-binaries were rebuilt after the "link off leaves the console" guard, so these
-hashes match the committed source (01e6d71 amended).
+binaries were rebuilt after the console panel landed (the DSP code is
+unchanged since the crosstalk work), so these hashes match the committed
+source of this build.
 
 ## What each log is
 
@@ -22,7 +23,14 @@ hashes match the committed source (01e6d71 amended).
   registry/link tests; renders at 48 kHz with block sizes 4096/64/997/1.
 - pluginval-EEC.log, pluginval-EEC_Bus.log — ~/.local/bin/pluginval
   --strictness-level 10 --validate <bundle>, GUI tests included (no
-  --skip-gui-tests). Exit code 0, final line "SUCCESS" for both.
+  --skip-gui-tests). Exit code 0, final line "SUCCESS" for both. The GUI
+  tests open the new console editor, so these runs also cover "the editor
+  constructs and paints inside a host".
+- eec-ui-channel.png, eec-ui-bus.png (1640x624) and eec-ui-demo-channel.png —
+  2x offscreen renders of the real editor via
+  ./build/eec_preview_channel_artefacts/Release/eec_preview_channel <png>.
+  The tool prints the per-region ink audit it used and exits non-zero on a
+  blank panel. These are renders, not screenshots from a host.
 
 ## Not covered by this evidence
 
@@ -34,4 +42,6 @@ hashes match the committed source (01e6d71 amended).
 - pluginval does not record the sample rate it chose; the DSP logs are the
   only sample-rate-specific evidence here.
 - The 2026-10-27 review of bx_console could not be repeated (web search was
-  unavailable), so the character profiles remain unverified guesses.
+  unavailable), so the character profiles remain unverified guesses.- No human visual review of the panel: the PNGs above are the only
+  evidence, and no reference faceplate (bx_console or hardware) was compared
+  side by side.

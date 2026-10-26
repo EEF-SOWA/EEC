@@ -19,6 +19,7 @@ if(NOT EEC_EDITION MATCHES "^(FULL|DEMO)$")
 endif()
 
 option(EEC_BUILD_PLUGINS "Build the JUCE plugin targets" ON)
+option(EEC_BUILD_UI_PREVIEW "Build the offscreen faceplate renderer (needs JUCE)" ON)
 option(EEC_BUILD_TESTS "Build the framework-free DSP/registry tests" ON)
 
 include(cmake/Dependencies.cmake)

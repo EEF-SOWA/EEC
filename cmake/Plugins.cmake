@@ -37,7 +37,9 @@ function(eec_add_plugin target product code bundle isBus)
 
     target_sources(${target} PRIVATE
         Source/Plugin/Processor.cpp
-        Source/Plugin/Editor.cpp)
+        Source/Plugin/Editor.cpp
+        Source/UI/EecLookAndFeel.cpp
+        Source/UI/Controls.cpp)
 
     target_compile_definitions(${target} PUBLIC
         JUCE_WEB_BROWSER=0
@@ -58,3 +60,37 @@ endfunction()
 
 eec_add_plugin(EEC     "EEC${_suffix}"     ${_chCode}  "com.eeflabs.eec${_idsuffix}"    0)
 eec_add_plugin(EEC_Bus "EEC Bus${_suffix}" ${_busCode} "com.eeflabs.eecbus${_idsuffix}" 1)
+
+# ---------------------------------------------------------------------------
+# Offscreen faceplate renderer. Not a product: it exists so the panel can be
+# inspected without a host and re-rendered deterministically in CI.
+# ---------------------------------------------------------------------------
+if(EEC_BUILD_UI_PREVIEW)
+    function(eec_add_preview target isBus)
+        juce_add_console_app(${target} PRODUCT_NAME "EEC UI Preview")
+
+        target_sources(${target} PRIVATE
+            Tools/Preview.cpp
+            Source/Plugin/Processor.cpp
+            Source/Plugin/Editor.cpp
+            Source/UI/EecLookAndFeel.cpp
+            Source/UI/Controls.cpp)
+
+        target_compile_definitions(${target} PRIVATE
+            JUCE_WEB_BROWSER=0
+            JUCE_USE_CURL=0
+            JucePlugin_Name="EEC UI Preview"
+            EEC_IS_BUS=${isBus})
+
+        target_link_libraries(${target}
+            PRIVATE
+                eec_core
+                juce::juce_audio_utils
+            PUBLIC
+                juce::juce_recommended_config_flags
+                juce::juce_recommended_warning_flags)
+    endfunction()
+
+    eec_add_preview(eec_preview_channel 0)
+    eec_add_preview(eec_preview_bus 1)
+endif()

@@ -60,6 +60,9 @@ public:
     bool isLinkActive() const noexcept { return linkActive.load(); }
     int  getLeakContributors() const noexcept { return leakCount.load(); }
     bool isCrossProcess() const noexcept { return link.isCrossProcess(); }
+    float getOutputPeak() const noexcept { return outputPeak.load(); }
+    /** Shared-console load, normalised so 1.0 = a heavily driven console. */
+    float getConsoleLoad() const noexcept { return consoleLoad.load(); }
 
     juce::AudioProcessorValueTreeState apvts;
 
@@ -82,6 +85,8 @@ private:
     std::atomic<int> liveChannels { 0 };
     std::atomic<int> leakCount { 0 };
     std::atomic<bool> linkActive { false };
+    std::atomic<float> outputPeak { 0.0f };
+    std::atomic<float> consoleLoad { 0.0f };
 
     int cfgCharacter = -1;
     int cfgChannel = -1;
