@@ -17,3 +17,4 @@ int& testChecks();
 
 void runDspTests();
 void runRegistryTests();
+void runLinkTests();

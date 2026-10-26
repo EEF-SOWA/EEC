@@ -97,6 +97,7 @@ void EecProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     blockCapacity = std::max (32, samplesPerBlock);
     for (auto& c : cores)
         c.prepare (sampleRate, blockCapacity);
+    busLink.prepare (sampleRate, blockCapacity);
     cfgCharacter = -1;
     cfgChannel = -1;
     setLatencySamples (cores[0].latencySamples());
@@ -132,6 +133,8 @@ void EecProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     }
 
     const auto& prof = eec::characterProfile (character);
+    // Crosstalk trim of this physical unit; the leak lane is mono, so side 0.
+    cfgLeakDb = (double) prof.leakDb + eec::makeTolerance ((uint32_t) channel, 0, character).leakDb;
     eec::ChannelTargets t;
     t.driveDb = (double) pDrive->load() / 10.0 * prof.driveDbMax;
     t.interaction = (double) pInteraction->load() / 100.0;
@@ -155,12 +158,32 @@ void EecProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
         liveChannels.store (0);
     }
 
+    // Crosstalk is a console-wide property: it follows the Interaction knob and
+    // only exists while the link is up. The bus unit receives the full mix
+    // already, so it neither publishes nor hears the leak rail.
+    const double leakGain = (! isBus && linkOn)
+                                ? std::pow (10.0, cfgLeakDb / 20.0) * t.interaction
+                                : 0.0;
+    int contributors = 0;
+
     for (int start = 0; start < numSamples; start += blockCapacity)
     {
         const int len = std::min (blockCapacity, numSamples - start);
         for (int s = 0; s < numCh; ++s)
             cores[(size_t) s].process (buffer.getWritePointer (s, start), len, t);
+
+        // Link off means the strip leaves the console entirely: it stops
+        // publishing, and neighbours drop its lane within kFreshMs. Even a
+        // silent strip keeps publishing while linked, so a muted neighbour
+        // still bleeds the way a real console does.
+        if (! isBus && linkOn)
+        {
+            float* ptrs[2] = { buffer.getWritePointer (0, start),
+                               numCh > 1 ? buffer.getWritePointer (1, start) : nullptr };
+            contributors = busLink.process (ptrs, numCh, len, link, channel, 1, leakGain, now);
+        }
     }
+    leakCount.store (contributors);
 
     double power = 0.0;
     for (int s = 0; s < numCh; ++s)

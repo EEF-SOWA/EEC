@@ -26,6 +26,13 @@ inline constexpr int64_t kFreshMs = 500;     // power older than this = not proc
 
 enum class SlotKind : int32_t { none = 0, channel = 1, bus = 2 };
 
+// Crosstalk lane: each channel publishes its output decimated by kLeakDecim
+// (a cheap boxcar low-pass, 12 kHz at 48 kHz) so the neighbouring strips can
+// inject the leakage a console's stray capacitance produces. kLeakSamples is
+// ~43 ms of history at 48 kHz — far more than one processing block.
+inline constexpr int kLeakDecim = 4;
+inline constexpr int kLeakSamples = 512;
+
 struct alignas (64) Slot
 {
     std::atomic<uint64_t> owner { 0 };
@@ -34,6 +41,9 @@ struct alignas (64) Slot
     std::atomic<int32_t>  kind { 0 };
     std::atomic<int32_t>  channel { 0 };
     std::atomic<float>    power { 0.0f };
+    std::atomic<int64_t>  leakStampMs { 0 };
+    std::atomic<uint32_t> leakWritePos { 0 };      // total decimated samples written
+    std::atomic<float>    leak[kLeakSamples] {};   // ring of decimated output
 };
 
 struct Table
@@ -79,6 +89,14 @@ public:
     void publish (int slot, float power, int64_t now) noexcept;
     Aggregate aggregate (int selfSlot, int64_t now) const noexcept;
 
+    // Audio thread. writeLeak() stores n <= kLeakSamples decimated samples
+    // (oldest first); readLeak() copies the newest n samples of every live
+    // channel whose console number is within 'distance' of selfChannel
+    // (self excluded) and returns how many lanes contributed.
+    void writeLeak (int slot, const float* decimated, int n) noexcept;
+    int  readLeak (int selfSlot, int selfChannel, int distance, float* out, int n,
+                   int64_t now) const noexcept;
+
     static int64_t nowMs() noexcept;
     static uint64_t makeToken() noexcept;
 
@@ -110,6 +128,8 @@ public:
     // Audio thread: no-ops when the slot has been lost.
     void publish (float power, int64_t now) noexcept;
     Aggregate aggregate (int64_t now) const noexcept;
+    void writeLeak (const float* decimated, int n) noexcept;
+    int  readLeak (int selfChannel, int distance, float* out, int n, int64_t now) const noexcept;
 
     // Message thread: heartbeat, or re-claim if the slot was reclaimed as stale.
     void maintain (int64_t now, int wantedChannel) noexcept;

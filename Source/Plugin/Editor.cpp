@@ -82,8 +82,12 @@ void EecEditor::timerCallback()
     juce::String s;
     s << (EecProcessor::isBus ? "Bus unit " : "Console channel ") << proc.getResolvedChannel();
     if (proc.isLinkActive())
+    {
         s << "  |  linked: " << proc.getLiveChannelCount() << " channel(s)"
           << (proc.isCrossProcess() ? "" : " (this process only)");
+        if (! EecProcessor::isBus)
+            s << "  |  crosstalk: " << proc.getLeakContributors();
+    }
     else
         s << "  |  link off";
     status.setText (s, juce::dontSendNotification);

@@ -1,6 +1,8 @@
 #include "SharedRegistry.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <new>
 
 #if defined (_WIN32)
@@ -22,7 +24,7 @@ namespace eec::link {
 namespace {
 
 constexpr uint64_t kMagic = 0xEEC11AB5'00000001ull;
-constexpr uint32_t kVersion = 1;
+constexpr uint32_t kVersion = 2;   // 2: adds the crosstalk lane to every slot
 
 Table* validate (void* mem) noexcept
 {
@@ -169,6 +171,8 @@ int Registry::claim (SlotKind kind, uint64_t token, int64_t now) noexcept
             s.channel.store (0, std::memory_order_relaxed);
             s.power.store (0.0f, std::memory_order_relaxed);
             s.powerStampMs.store (0, std::memory_order_relaxed);
+            s.leakStampMs.store (0, std::memory_order_relaxed);
+            s.leakWritePos.store (0, std::memory_order_relaxed);
             s.heartbeatMs.store (now, std::memory_order_release);
             return i;
         }
@@ -183,6 +187,7 @@ void Registry::release (int slot, uint64_t token) noexcept
     Slot& s = table->slots[slot];
     s.power.store (0.0f, std::memory_order_relaxed);
     s.powerStampMs.store (0, std::memory_order_relaxed);
+    s.leakStampMs.store (0, std::memory_order_relaxed);
     s.channel.store (0, std::memory_order_relaxed);
     s.kind.store (0, std::memory_order_relaxed);
     s.heartbeatMs.store (0, std::memory_order_relaxed);
@@ -282,6 +287,67 @@ Aggregate Registry::aggregate (int selfSlot, int64_t now) const noexcept
 
 // --------------------------------------------------------------------------
 
+void Registry::writeLeak (int slot, const float* decimated, int n) noexcept
+{
+    if (! valid (slot) || decimated == nullptr || n <= 0)
+        return;
+    if (n > kLeakSamples)                       // keep the newest samples
+    {
+        decimated += n - kLeakSamples;
+        n = kLeakSamples;
+    }
+    Slot& s = table->slots[slot];
+    const uint32_t pos = s.leakWritePos.load (std::memory_order_relaxed);
+    for (int i = 0; i < n; ++i)
+        s.leak[(pos + (uint32_t) i) % (uint32_t) kLeakSamples]
+            .store (decimated[i], std::memory_order_relaxed);
+    s.leakWritePos.store (pos + (uint32_t) n, std::memory_order_release);
+    s.leakStampMs.store (nowMs(), std::memory_order_release);
+}
+
+int Registry::readLeak (int selfSlot, int selfChannel, int distance, float* out, int n,
+                        int64_t now) const noexcept
+{
+    if (out == nullptr || n <= 0)
+        return 0;
+    n = std::min (n, kLeakSamples);
+    for (int i = 0; i < n; ++i)
+        out[i] = 0.0f;
+    if (distance <= 0)
+        return 0;
+
+    int contributors = 0;
+    for (int i = 0; i < kMaxSlots; ++i)
+    {
+        if (i == selfSlot)
+            continue;
+        const Slot& s = table->slots[i];
+        if (! isLive (s, now))
+            continue;
+        if (s.kind.load (std::memory_order_relaxed) != (int32_t) SlotKind::channel)
+            continue;
+        const int c = s.channel.load (std::memory_order_relaxed);
+        if (c <= 0 || std::abs (c - selfChannel) > distance)
+            continue;
+        const int64_t stamp = s.leakStampMs.load (std::memory_order_acquire);
+        if (stamp == 0 || now - stamp > kFreshMs)
+            continue;
+
+        const uint32_t pos = s.leakWritePos.load (std::memory_order_acquire);
+        if (pos < (uint32_t) n)
+            continue;                            // not enough history yet
+        for (int j = 0; j < n; ++j)
+        {
+            const float v = s.leak[(pos - (uint32_t) n + (uint32_t) j) % (uint32_t) kLeakSamples]
+                                .load (std::memory_order_relaxed);
+            if (v == v && std::abs (v) < 64.0f)  // reject NaN / runaway peers
+                out[j] += v;
+        }
+        ++contributors;
+    }
+    return contributors;
+}
+
 Client::Client (Registry& r, SlotKind k) noexcept
     : reg (r), kind (k), token (Registry::makeToken())
 {
@@ -316,6 +382,18 @@ void Client::publish (float power, int64_t now) noexcept
 Aggregate Client::aggregate (int64_t now) const noexcept
 {
     return reg.aggregate (slot.load (std::memory_order_acquire), now);
+}
+
+void Client::writeLeak (const float* decimated, int n) noexcept
+{
+    const int s = slot.load (std::memory_order_acquire);
+    if (reg.owns (s, token))
+        reg.writeLeak (s, decimated, n);
+}
+
+int Client::readLeak (int selfChannel, int distance, float* out, int n, int64_t now) const noexcept
+{
+    return reg.readLeak (slot.load (std::memory_order_acquire), selfChannel, distance, out, n, now);
 }
 
 void Client::maintain (int64_t now, int wantedChannel) noexcept

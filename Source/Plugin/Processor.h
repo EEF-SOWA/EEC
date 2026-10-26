@@ -5,6 +5,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "DSP/ChannelCore.h"
+#include "Link/BusLink.h"
 #include "Link/SharedRegistry.h"
 
 #ifndef EEC_IS_BUS
@@ -57,6 +58,7 @@ public:
     int  getResolvedChannel() const noexcept;
     int  getLiveChannelCount() const noexcept { return liveChannels.load(); }
     bool isLinkActive() const noexcept { return linkActive.load(); }
+    int  getLeakContributors() const noexcept { return leakCount.load(); }
     bool isCrossProcess() const noexcept { return link.isCrossProcess(); }
 
     juce::AudioProcessorValueTreeState apvts;
@@ -66,6 +68,7 @@ private:
     void timerCallback() override;
 
     eec::link::Client link;
+    eec::link::BusLink busLink;
     std::array<eec::ChannelCore, 2> cores;
 
     std::atomic<float>* pDrive = nullptr;
@@ -77,10 +80,12 @@ private:
 
     std::atomic<int> assignedChannel { 1 };
     std::atomic<int> liveChannels { 0 };
+    std::atomic<int> leakCount { 0 };
     std::atomic<bool> linkActive { false };
 
     int cfgCharacter = -1;
     int cfgChannel = -1;
+    double cfgLeakDb = -120.0;
     int blockCapacity = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EecProcessor)

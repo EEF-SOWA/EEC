@@ -40,6 +40,7 @@ Tolerance makeTolerance (uint32_t channel, int side, int character) noexcept
     t.noiseDb        = 1.0 * gauss (r);
     t.presenceOffset = 0.01 * gauss (r);
     t.humPhase       = kTwoPi * r.next();
+    t.leakDb         = 1.5 * gauss (r);   // drawn last so earlier spreads stay put
     return t;
 }
 

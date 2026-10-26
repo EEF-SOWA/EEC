@@ -1,0 +1,14 @@
+[dsp] edition characters: 5
+  Pure      THD @-12dBFS: drive0  -69.8 dB  mid  -57.8 dB  max  -45.9 dB
+  E-Series  THD @-12dBFS: drive0  -53.9 dB  mid  -40.4 dB  max  -24.7 dB
+  Iron      THD @-12dBFS: drive0  -44.9 dB  mid  -35.6 dB  max  -25.3 dB
+  Punch     THD @-12dBFS: drive0  -45.7 dB  mid  -35.5 dB  max  -22.8 dB
+  Tube      THD @-12dBFS: drive0  -35.6 dB  mid  -28.3 dB  max  -21.5 dB
+  channel gain spread 1..72: -0.203 .. +0.205 dB
+  Iron bus load 0 -> 2: THD -35.1 -> -29.1 dB
+[registry]
+  shared registry cross-process: no (local fallback)
+  crosstalk 1 neighbour: -60.0 dB relative to the source
+  crosstalk 8 neighbours (coherent): -42.0 dB, per-neighbour floor -60.0 dB
+  leak transfer vs 1 kHz: 100 Hz +0.0 dB, 5 kHz -6.0 dB, 10 kHz -28.6 dB
+1772 checks, 0 failures

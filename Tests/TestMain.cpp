@@ -7,6 +7,7 @@ int main()
 {
     runDspTests();
     runRegistryTests();
+    runLinkTests();
     std::printf ("%d checks, %d failures\n", testChecks(), testFailures());
     return testFailures() == 0 ? 0 : 1;
 }

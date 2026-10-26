@@ -17,6 +17,7 @@ struct Tolerance
     double noiseDb = 0.0;       // noise/hum offset
     double presenceOffset = 0.0;
     double humPhase = 0.0;
+    double leakDb = 0.0;        // crosstalk trim: no two units leak equally
 };
 
 Tolerance makeTolerance (uint32_t channel, int side, int character) noexcept;

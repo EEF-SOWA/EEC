@@ -30,7 +30,8 @@ include(cmake/Dependencies.cmake)
 add_library(eec_core STATIC
     Source/DSP/Tolerance.cpp
     Source/DSP/ChannelCore.cpp
-    Source/Link/SharedRegistry.cpp)
+    Source/Link/SharedRegistry.cpp
+    Source/Link/BusLink.cpp)
 target_include_directories(eec_core PUBLIC Source)
 target_link_libraries(eec_core PUBLIC eon_dsp PRIVATE eon_dsp_strict_fp)
 if(EEC_EDITION STREQUAL "DEMO")
@@ -51,7 +52,8 @@ endif()
 
 if(EEC_BUILD_TESTS)
     enable_testing()
-    add_executable(eec_tests Tests/TestMain.cpp Tests/DspTests.cpp Tests/RegistryTests.cpp)
+    add_executable(eec_tests Tests/TestMain.cpp Tests/DspTests.cpp
+                          Tests/RegistryTests.cpp Tests/LinkTests.cpp)
     target_link_libraries(eec_tests PRIVATE eec_core eon_dsp_strict_fp)
     add_test(NAME eec_tests COMMAND eec_tests)
 endif()
