@@ -60,10 +60,10 @@ void Look::drawTickRing (juce::Graphics& g, juce::Point<float> centre, float rad
         const float t = ticks > 1 ? (float) i / (float) (ticks - 1) : 0.0f;
         const float angle = startAngle + t * (endAngle - startAngle);
         const bool major = (i % 5) == 0;
-        const float inner = radius - (major ? 4.5f : 2.5f);
+        const float inner = radius * (major ? 0.88f : 0.93f);
         const juce::Point<float> dir { std::sin (angle), -std::cos (angle) };
-        g.setColour (major ? col::creamDim : col::creamFaint);
-        g.drawLine ({ centre + dir * inner, centre + dir * radius }, major ? 1.4f : 1.0f);
+        g.setColour (major ? col::cream : col::creamDim);
+        g.drawLine ({ centre + dir * inner, centre + dir * radius }, major ? 2.0f : 1.4f);
     }
 }
 
@@ -87,15 +87,21 @@ void Look::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int hei
     juce::Path arc;
     arc.addCentredArc (centre.x, centre.y, arcRadius, arcRadius, 0.0f,
                        rotaryStartAngle, angle, true);
-    g.setColour (accent.withAlpha (0.85f));
-    g.strokePath (arc, juce::PathStrokeType (2.4f, juce::PathStrokeType::curved,
+    g.setColour (accent.withAlpha (0.9f));
+    g.strokePath (arc, juce::PathStrokeType (3.2f, juce::PathStrokeType::curved,
                                              juce::PathStrokeType::rounded));
 
-    const float bodyR = radius * 0.66f;
+    const float bodyR = radius * 0.70f;
+    // Dark halo first: the cap has to separate from a graphite plate even at
+    // small sizes.
+    g.setColour (juce::Colours::black.withAlpha (0.5f));
+    g.fillEllipse (centre.x - bodyR - 3.0f, centre.y - bodyR - 2.0f + 1.5f,
+                   (bodyR + 3.0f) * 2.0f, (bodyR + 3.0f) * 2.0f);
+
     // Turned cap: one light from the upper left, consistent on every knob.
-    juce::ColourGradient body (col::panelHi.brighter (0.22f),
+    juce::ColourGradient body (col::panelHi.brighter (0.34f),
                                centre.translated (-bodyR * 0.45f, -bodyR * 0.55f),
-                               col::groove.brighter (0.10f),
+                               col::groove.brighter (0.16f),
                                centre.translated (bodyR * 0.55f, bodyR * 0.65f), true);
     g.setGradientFill (body);
     g.fillEllipse (centre.x - bodyR, centre.y - bodyR, bodyR * 2.0f, bodyR * 2.0f);
@@ -103,20 +109,30 @@ void Look::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int hei
     g.setColour (juce::Colours::black.withAlpha (0.55f));
     g.drawEllipse (centre.x - bodyR, centre.y - bodyR, bodyR * 2.0f, bodyR * 2.0f, 1.2f);
 
+    // Machined step: the inner circle every console knob has.
+    g.setColour (juce::Colours::white.withAlpha (0.07f));
+    g.drawEllipse (centre.x - bodyR * 0.56f, centre.y - bodyR * 0.56f,
+                   bodyR * 1.12f, bodyR * 1.12f, 1.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.35f));
+    g.drawEllipse (centre.x - bodyR * 0.50f, centre.y - bodyR * 0.50f,
+                   bodyR * 1.00f, bodyR * 1.00f, 1.0f);
+
     juce::Path rim;
-    rim.addCentredArc (centre.x, centre.y, bodyR - 0.9f, bodyR - 0.9f, 0.0f,
+    rim.addCentredArc (centre.x, centre.y, bodyR - 1.0f, bodyR - 1.0f, 0.0f,
                        juce::MathConstants<float>::pi * 1.05f,
                        juce::MathConstants<float>::pi * 1.95f, true);
-    g.setColour (juce::Colours::white.withAlpha (0.13f));
-    g.strokePath (rim, juce::PathStrokeType (1.0f));
+    g.setColour (juce::Colours::white.withAlpha (0.18f));
+    g.strokePath (rim, juce::PathStrokeType (1.4f));
 
     const juce::Point<float> dir { std::sin (angle), -std::cos (angle) };
-    const auto pointerStart = centre + dir * (bodyR * 0.28f);
-    const auto pointerEnd   = centre + dir * (bodyR * 0.94f);
-    g.setColour (juce::Colours::black.withAlpha (0.45f));
-    g.drawLine ({ pointerStart.translated (0.6f, 0.7f), pointerEnd.translated (0.6f, 0.7f) }, 2.6f);
+    const auto pointerStart = centre + dir * (bodyR * 0.22f);
+    const auto pointerEnd   = centre + dir * (bodyR * 0.96f);
+    g.setColour (juce::Colours::black.withAlpha (0.5f));
+    g.drawLine ({ pointerStart.translated (0.8f, 0.9f), pointerEnd.translated (0.8f, 0.9f) }, 3.8f);
     g.setColour (col::cream);
-    g.drawLine ({ pointerStart, pointerEnd }, 2.0f);
+    g.drawLine ({ pointerStart, pointerEnd }, 3.0f);
+    g.setColour (col::cream.withAlpha (0.9f));
+    g.fillEllipse (centre.x - 2.0f, centre.y - 2.0f, 4.0f, 4.0f);
 }
 
 juce::Font Look::getLabelFont (juce::Label&)

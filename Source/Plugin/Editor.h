@@ -7,9 +7,9 @@
 #include "../UI/EecLookAndFeel.h"
 
 /** Console-faceplate editor: character bank, three large knobs, a printed
-    console-status column (shared load, neighbour count, channel) and an output
-    peak meter. The whole surface is drawn from the design grid below, so the
-    faceplate scales as one piece instead of reflowing. */
+    console-status band and a full-height output meter. The whole surface is
+    drawn from one design grid (900x400 units) so the faceplate scales as a
+    single piece instead of reflowing. */
 class EecEditor final : public juce::AudioProcessorEditor,
                         private juce::Timer
 {
@@ -57,7 +57,7 @@ private:
     juce::Image panelCache;
 
     juce::String driveValue, interactionValue, outputValue, channelValue;
-    juce::String loadValue, neighbourValue, consoleValue, channelMode, latencyValue;
+    juce::String loadValue, neighbourValue, consoleValue, channelMode, characterValue, latencyValue;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EecEditor)
 };

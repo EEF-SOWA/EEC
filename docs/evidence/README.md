@@ -8,11 +8,11 @@ Oversampler / RtGuard fixes that are not in a tag yet), pluginval 1.0.4.
 
 | Product | VST3 binary sha256 |
 |---|---|
-| EEC | 1ec0438a9de33b757deb316f763a414d46f2108a711fe29750382ad3eeedaad3 |
-| EEC Bus | ec2a9bd06ab8f36fcecb4612b080e168665106bfcbaccad38aa7b6b13611c4b4 |
+| EEC | 3925154dc65724bfa76661e0911f34b591b8818ebdf5b71ab5f309521e93d44c |
+| EEC Bus | dfd0e1febfd6a469490adf48aa7acb31834e13ca79b4187f4fd5cd5b8d812b93 |
 
 shasum -a 256 "<bundle>.vst3/Contents/MacOS/<binary>" on the Release build. Both
-binaries were rebuilt after the console panel landed (the DSP code is
+binaries were rebuilt after the 900x400 console panel rework (the DSP code is
 unchanged since the crosstalk work), so these hashes match the committed
 source of this build.
 
@@ -26,8 +26,8 @@ source of this build.
   --skip-gui-tests). Exit code 0, final line "SUCCESS" for both. The GUI
   tests open the new console editor, so these runs also cover "the editor
   constructs and paints inside a host".
-- eec-ui-channel.png, eec-ui-bus.png (1640x624) and eec-ui-demo-channel.png —
-  2x offscreen renders of the real editor via
+- eec-ui-channel.png, eec-ui-bus.png and eec-ui-demo-channel.png (all
+  1800x800) — 2x offscreen renders of the real editor via
   ./build/eec_preview_channel_artefacts/Release/eec_preview_channel <png>.
   The tool prints the per-region ink audit it used and exits non-zero on a
   blank panel. These are renders, not screenshots from a host.
@@ -42,6 +42,9 @@ source of this build.
 - pluginval does not record the sample rate it chose; the DSP logs are the
   only sample-rate-specific evidence here.
 - The 2026-10-27 review of bx_console could not be repeated (web search was
-  unavailable), so the character profiles remain unverified guesses.- No human visual review of the panel: the PNGs above are the only
-  evidence, and no reference faceplate (bx_console or hardware) was compared
-  side by side.
+  unavailable), so the character profiles remain unverified guesses.
+- No human visual review of the panel: the PNGs above are the only evidence,
+  and no reference faceplate (bx_console or hardware) was compared side by
+  side. The 900x400 rework answers four written notes (type size, knob/bank
+  proportions, empty bottom band, meter/load-bar width); it has not been
+  checked against those notes by eye.

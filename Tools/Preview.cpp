@@ -28,18 +28,18 @@ struct Region
 // Design-space rectangles, one per printed area of the faceplate.
 const Region kRegions[] =
 {
-    { "wordmark",      28.0f,   4.0f, 224.0f,  44.0f },
-    { "subtitle",      28.0f,  42.0f, 430.0f,  14.0f },
-    { "channel-well", 594.0f,   8.0f, 100.0f,  50.0f },
-    { "header-rule",   28.0f,  62.0f, 764.0f,   6.0f },
-    { "character-bank", 28.0f, 84.0f, 144.0f, 178.0f },
-    { "knob-drive",   190.0f,  86.0f, 132.0f, 126.0f },
-    { "knob-interaction", 330.0f, 86.0f, 132.0f, 126.0f },
-    { "knob-output",  470.0f,  86.0f, 132.0f, 126.0f },
-    { "values-row",   188.0f, 210.0f, 416.0f,  20.0f },
-    { "console-col",  630.0f,  66.0f, 140.0f, 178.0f },
-    { "output-meter", 778.0f,  72.0f,  26.0f, 182.0f },
-    { "footer",        28.0f, 262.0f, 764.0f,  24.0f },
+    { "wordmark",       28.0f,   4.0f, 250.0f,  50.0f },
+    { "subtitle",       28.0f,  48.0f, 460.0f,  20.0f },
+    { "header-right",  486.0f,   6.0f, 404.0f,  88.0f },
+    { "header-rule",    28.0f,  94.0f, 844.0f,   7.0f },
+    { "character-bank", 28.0f, 112.0f, 182.0f, 252.0f },
+    { "knob-drive",    218.0f,  96.0f, 178.0f, 220.0f },
+    { "knob-interaction", 400.0f, 96.0f, 178.0f, 220.0f },
+    { "knob-output",   582.0f,  96.0f, 178.0f, 220.0f },
+    { "values-row",    220.0f, 286.0f, 540.0f,  28.0f },
+    { "status-band",   220.0f, 316.0f, 570.0f,  52.0f },
+    { "output-meter",  802.0f, 100.0f,  50.0f, 260.0f },
+    { "footer",         28.0f, 372.0f, 844.0f,  20.0f },
 };
 
 int render (const juce::String& path, int width, int height, int scale)

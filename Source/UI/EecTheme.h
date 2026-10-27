@@ -1,36 +1,42 @@
 #pragma once
 
-#include <juce_gui_basics/juce_gui_basics.h>
+#include <juce_graphics/juce_graphics.h>
 
-/** EEC console palette and metrics.
-
-    The panel is a matte graphite faceplate with silk-screened legends, black
-    plastic knobs and small LED tallies - the visual grammar of a large-format
-    mixing console. The artwork is original: no commercial faceplate, logo or
-    artwork is reproduced.
-*/
-namespace eec::ui::col
+namespace eec::ui
 {
-inline const juce::Colour desk       { 0xff0d0f12 };  // behind the faceplate
-inline const juce::Colour panel      { 0xff17191d };  // faceplate
-inline const juce::Colour panelHi    { 0xff22262c };  // raised control face
-inline const juce::Colour groove     { 0xff0a0b0d };  // inset wells
-inline const juce::Colour hair       { 0xff34393f };  // printed rules
-inline const juce::Colour cream      { 0xffe9e3d3 };  // silk-screen ink
-inline const juce::Colour creamDim   { 0xff9a9ea4 };
-inline const juce::Colour creamFaint { 0xff5d6267 };
-inline const juce::Colour red        { 0xffc8493a };
-inline const juce::Colour amber      { 0xffe3a33f };
-inline const juce::Colour green      { 0xff74c46c };
-inline const juce::Colour blue       { 0xff6ea3cf };
-} // namespace eec::ui::col
-
-namespace eec::ui::metrics
+// Console palette: matte graphite plate, cream silkscreen, one red brand mark,
+// amber for anything live. Values are deliberately high-contrast: this panel is
+// read at a glance on a dark studio screen.
+namespace col
 {
-inline constexpr float designWidth  = 820.0f;
-inline constexpr float designHeight = 312.0f;
-inline constexpr float margin      = 16.0f;
-inline constexpr float headerHeight = 56.0f;
-inline constexpr float footerHeight = 30.0f;
-inline constexpr float corner       = 4.0f;
-} // namespace eec::ui::metrics
+    const juce::Colour desk        { 0xff0c0e11 };
+    const juce::Colour panel       { 0xff191c21 };
+    const juce::Colour panelHi     { 0xff252a31 };
+    const juce::Colour groove      { 0xff090a0c };
+    const juce::Colour hair        { 0xff3a4048 };
+    const juce::Colour cream       { 0xfff2ecd9 };
+    const juce::Colour creamDim    { 0xffb4b9c0 };
+    const juce::Colour creamFaint  { 0xff7b8188 };
+    const juce::Colour red         { 0xffd0503c };
+    const juce::Colour amber       { 0xfff0ac41 };
+    const juce::Colour green       { 0xff86d97c };
+    const juce::Colour blue        { 0xff79b2e0 };
+} // namespace col
+
+namespace metrics
+{
+    // Design space. The editor keeps this aspect ratio and scales the whole
+    // faceplate as one piece.
+    constexpr float designWidth  = 900.0f;
+    constexpr float designHeight = 400.0f;
+    constexpr float margin       = 16.0f;
+    constexpr float corner       = 5.0f;
+
+    // Type sizes in design units. At 1x these are the pixels the user sees, so
+    // no legend is allowed below 9.
+    constexpr float legendSize   = 10.0f;
+    constexpr float valueSize    = 15.0f;
+    constexpr float footerSize   = 9.0f;
+    constexpr float numberSize   = 30.0f;
+} // namespace metrics
+} // namespace eec::ui

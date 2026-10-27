@@ -29,8 +29,8 @@ void LedButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     }
 
     // Tally LED on the left, legend to its right.
-    const float ledR = juce::jlimit (2.0f, 3.4f, r.getHeight() * 0.11f);
-    const juce::Point<float> led { r.getX() + ledR + 7.0f, r.getCentreY() };
+    const float ledR = juce::jlimit (2.5f, 4.5f, r.getHeight() * 0.13f);
+    const juce::Point<float> led { r.getX() + ledR + 9.0f, r.getCentreY() };
     if (on)
     {
         g.setColour (accent.withAlpha (0.22f));
@@ -39,9 +39,9 @@ void LedButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     g.setColour (on ? accent : juce::Colour (0xff2a2e33));
     g.fillEllipse (led.x - ledR, led.y - ledR, ledR * 2.0f, ledR * 2.0f);
 
-    auto textArea = r.withTrimmedLeft (ledR * 2.0f + 14.0f).withTrimmedRight (4.0f);
-    g.setFont (Look::silk (juce::jlimit (8.0f, 11.0f, r.getHeight() * 0.34f), 0.16f));
-    g.setColour (on ? accent : col::creamDim);
+    auto textArea = r.withTrimmedLeft (ledR * 2.0f + 16.0f).withTrimmedRight (6.0f);
+    g.setFont (Look::silk (juce::jlimit (9.0f, 13.0f, r.getHeight() * 0.30f), 0.16f));
+    g.setColour (on ? accent : col::cream);
     g.drawText (getButtonText(), textArea.toNearestInt(), juce::Justification::centredLeft);
 }
 
@@ -98,13 +98,14 @@ void PeakMeter::paint (juce::Graphics& g)
         g.fillRect (juce::Rectangle<float> (bar.getX(), holdY - 0.5f, bar.getWidth(), 1.2f));
     }
 
-    // Printed dB ticks on the left edge.
-    g.setColour (col::creamFaint.withAlpha (0.7f));
+    // Short scale ticks across the bar, so the meter reads as a meter even
+    // when silent. Numbers are printed by the editor in the gutter.
+    g.setColour (juce::Colours::black.withAlpha (0.35f));
     for (int db : { -48, -36, -24, -12, -6 })
     {
         const float t = (float) (db + 60) / 60.0f;
         const float y = bar.getBottom() - bar.getHeight() * t;
-        g.drawLine (bar.getX(), y, bar.getX() + 2.5f, y, 1.0f);
+        g.drawLine (bar.getX(), y, bar.getRight(), y, 1.0f);
     }
 }
 
@@ -123,7 +124,7 @@ void LedBar::paint (juce::Graphics& g)
     auto r = getLocalBounds().toFloat();
     Look::drawWell (g, r.reduced (0.5f), 2.0f);
 
-    const float gap = 2.0f;
+    const float gap = 2.5f;
     const float segW = (r.getWidth() - gap * (float) (segments + 1)) / (float) segments;
     const int lit = (int) std::round (value * (float) segments);
 
@@ -133,7 +134,7 @@ void LedBar::paint (juce::Graphics& g)
                                            r.getY() + gap, segW, r.getHeight() - gap * 2.0f);
         const bool on = i < lit;
         juce::Colour c = i >= segments - 2 ? col::red : (i >= segments - 5 ? col::amber : col::green);
-        g.setColour (on ? c : col::groove.brighter (0.12f));
+        g.setColour (on ? c : col::groove.brighter (0.20f));
         g.fillRoundedRectangle (seg, 1.0f);
     }
 }
