@@ -1,13 +1,12 @@
 include(FetchContent)
 
 # ---------------------------------------------------------------------------
-# eon-platform (header-only DSP core). Pinned tag for CI; a sibling checkout in
-# the EON Audio Plugin workspace is preferred for local builds because the
-# local tree carries the uncommitted ADAA/oversampling fixes (see STATUS.md
-# "eon-platform pinning is broken"). Override with
+# eon-platform (header-only DSP core). A sibling checkout is preferred when it
+# exists. Fetched builds pin a commit, not a tag: v0.1.8 and older lack
+# Oversampler::maxBlockSamples(), which ChannelCore needs. Override with
 #   -DFETCHCONTENT_SOURCE_DIR_EON_PLATFORM=/path/to/eon-platform
 # ---------------------------------------------------------------------------
-set(EEC_EON_PLATFORM_REF "v0.1.6" CACHE STRING "eon-platform git tag for fetched builds")
+set(EEC_EON_PLATFORM_REF "0839c2caf38ed5b276206d2df21c1eb10ff8ebde" CACHE STRING "eon-platform git ref for fetched builds")
 if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_EON_PLATFORM
    AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../eon-platform/Dsp/Adaa.h")
     set(FETCHCONTENT_SOURCE_DIR_EON_PLATFORM "${CMAKE_CURRENT_SOURCE_DIR}/../eon-platform")
@@ -17,8 +16,7 @@ if(DEFINED FETCHCONTENT_SOURCE_DIR_EON_PLATFORM)
 endif()
 FetchContent_Declare(eon_platform
     GIT_REPOSITORY https://github.com/eefsowa-source/eon-platform.git
-    GIT_TAG        ${EEC_EON_PLATFORM_REF}
-    GIT_SHALLOW    TRUE)
+    GIT_TAG        ${EEC_EON_PLATFORM_REF})
 FetchContent_MakeAvailable(eon_platform)
 
 # ---------------------------------------------------------------------------

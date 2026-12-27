@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 
 project(EEC VERSION 0.1.0 LANGUAGES C CXX)
 
-# EEC — EEF LABs analog console summing emulation.
+# EEC — EON Audio analog console summing emulation.
 # One "EEC" instance per track (channel) + one "EEC Bus" on the mix bus.
 # Instances talk through a lock-free cross-process registry (Source/Link) so
 # the load of every channel feeds back into the headroom of the others.
@@ -57,4 +57,8 @@ if(EEC_BUILD_TESTS)
                           Tests/RegistryTests.cpp Tests/LinkTests.cpp)
     target_link_libraries(eec_tests PRIVATE eec_core eon_dsp_strict_fp)
     add_test(NAME eec_tests COMMAND eec_tests)
+    if(TARGET eec_preview_channel)
+        add_test(NAME eec_ui_channel COMMAND eec_preview_channel ui-channel.png)
+        add_test(NAME eec_ui_bus COMMAND eec_preview_bus ui-bus.png)
+    endif()
 endif()

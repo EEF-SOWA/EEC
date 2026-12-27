@@ -28,23 +28,86 @@ struct Region
 // Design-space rectangles, one per printed area of the faceplate.
 const Region kRegions[] =
 {
-    { "wordmark",       28.0f,   4.0f, 250.0f,  50.0f },
-    { "subtitle",       28.0f,  48.0f, 460.0f,  20.0f },
-    { "header-right",  486.0f,   6.0f, 404.0f,  88.0f },
-    { "header-rule",    28.0f,  94.0f, 844.0f,   7.0f },
-    { "character-bank", 28.0f, 112.0f, 182.0f, 252.0f },
-    { "knob-drive",    218.0f,  96.0f, 178.0f, 220.0f },
-    { "knob-interaction", 400.0f, 96.0f, 178.0f, 220.0f },
-    { "knob-output",   582.0f,  96.0f, 178.0f, 220.0f },
-    { "values-row",    220.0f, 286.0f, 540.0f,  28.0f },
-    { "status-band",   220.0f, 316.0f, 570.0f,  52.0f },
-    { "output-meter",  802.0f, 100.0f,  50.0f, 260.0f },
-    { "footer",         28.0f, 372.0f, 844.0f,  20.0f },
+    { "wordmark",       32.0f,  24.0f, 112.0f,  48.0f },
+    { "product-name",  160.0f,  30.0f, 220.0f,  36.0f },
+    { "channel",       384.0f,  16.0f, 284.0f,  64.0f },
+    { "link",          692.0f,  24.0f, 176.0f,  48.0f },
+    { "character-bank", 32.0f, 100.0f, 168.0f, 252.0f },
+    { "knob-drive",    232.0f, 100.0f, 192.0f, 212.0f },
+    { "knob-interaction", 452.0f, 124.0f, 144.0f, 172.0f },
+    { "knob-output",   620.0f, 124.0f, 144.0f, 172.0f },
+    { "status-band",   224.0f, 316.0f, 544.0f,  40.0f },
+    { "output-meter",  784.0f, 100.0f,  84.0f, 252.0f },
+    { "footer",         32.0f, 364.0f, 836.0f,  24.0f },
 };
 
-int render (const juce::String& path, int width, int height, int scale)
+void fillSine (juce::AudioBuffer<float>& buffer, int block, float amplitude)
+{
+    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+        for (int i = 0; i < buffer.getNumSamples(); ++i)
+            buffer.setSample (ch, i, amplitude * std::sin (juce::MathConstants<float>::twoPi * 220.0f
+                                                           * (float) (block * buffer.getNumSamples() + i) / 48000.0f));
+}
+
+/** Behaviour a picture cannot show: LINK is clickable and writes its
+    parameter, and the meter peak survives quieter blocks between two frames. */
+bool selfCheck()
 {
     EecProcessor processor;
+    processor.prepareToPlay (48000.0, 512);
+    juce::AudioBuffer<float> buffer (2, 512);
+    juce::MidiBuffer midi;
+    for (int block = 0; block < 8; ++block)
+    {
+        fillSine (buffer, block, block < 4 ? 0.5f : 0.0f);
+        processor.processBlock (buffer, midi);
+    }
+    const bool peakHeld = processor.takeOutputPeak() > 0.3f && processor.takeOutputPeak() <= 0.0f;
+
+    std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
+    bool linkWorks = false;
+    for (auto* child : editor->getChildren())
+        if (auto* button = dynamic_cast<juce::Button*> (child); button != nullptr && button->getButtonText() == "LINK")
+        {
+            const auto* param = processor.apvts.getRawParameterValue (eec::params::link);
+            const float before = param->load();
+            button->setToggleState (! button->getToggleState(), juce::sendNotificationSync);
+            linkWorks = button->getClickingTogglesState() && std::abs (param->load() - before) > 0.5f;
+        }
+
+    if (! peakHeld)
+        std::fprintf (stderr, "EEC preview: output peak lost between UI frames\n");
+    if (! linkWorks)
+        std::fprintf (stderr, "EEC preview: LINK button does not change its parameter\n");
+    return peakHeld && linkWorks;
+}
+
+int render (const juce::String& path, int width, int height, int scale, const juce::String& state)
+{
+    // Seven more strips on the console, so the link readouts show real values.
+    struct Strip
+    {
+        eec::link::Client client { eec::link::Registry::shared(), eec::link::SlotKind::channel };
+        eec::link::BusLink lane;
+        int channel = 0;
+    };
+    std::array<Strip, 7> strips;
+    for (auto& s : strips)
+    {
+        s.channel = s.client.assignAutoChannel (eec::link::Registry::nowMs());
+        s.lane.prepare (48000.0, 512);
+    }
+
+    EecProcessor processor;
+    if (! EecProcessor::isBus)
+    {
+        auto* channel = processor.apvts.getParameter (eec::params::channel);
+        channel->setValueNotifyingHost (channel->convertTo0to1 (4.0f));
+        strips[3].channel = 8;
+        strips[3].client.setChannel (8);
+    }
+    if (state == "linkoff")
+        processor.apvts.getParameter (eec::params::link)->setValueNotifyingHost (0.0f);
     processor.prepareToPlay (48000.0, 512);
 
     // Push a little signal first, so the peak meter in the render sits at a
@@ -53,13 +116,14 @@ int render (const juce::String& path, int width, int height, int scale)
         juce::AudioBuffer<float> buffer (2, 512);
         for (int block = 0; block < 4; ++block)
         {
-            for (int i = 0; i < 512; ++i)
+            const auto now = eec::link::Registry::nowMs();
+            for (auto& strip : strips)
             {
-                const float v = 0.35f * std::sin (juce::MathConstants<float>::twoPi * 220.0f
-                                                  * (float) (block * 512 + i) / 48000.0f);
-                buffer.setSample (0, i, v);
-                buffer.setSample (1, i, v);
+                fillSine (buffer, block, 0.1f);
+                strip.lane.process (buffer.getArrayOfWritePointers(), 2, 512, strip.client, strip.channel, 1, 0.0, now);
+                strip.client.publish (0.005f, now);
             }
+            fillSine (buffer, block, state == "clip" ? 2.0f : 0.35f);
             juce::MidiBuffer midi;
             processor.processBlock (buffer, midi);
         }
@@ -128,14 +192,15 @@ int render (const juce::String& path, int width, int height, int scale)
                  processor.getResolvedChannel(), processor.getLiveChannelCount(),
                  processor.getLatencySamples());
 
+    const float regionScale = (float) (width * scale) / eec::ui::metrics::designWidth;
     bool ok = painted > (juce::int64) (total * 0.25) && bright > 500;
     std::printf ("  region print-ink:");
     for (const auto& r : kRegions)
     {
-        const int x0 = juce::jlimit (0, image.getWidth() - 1, (int) std::lround (r.x * (float) scale));
-        const int y0 = juce::jlimit (0, image.getHeight() - 1, (int) std::lround (r.y * (float) scale));
-        const int x1 = juce::jlimit (0, image.getWidth(), (int) std::lround ((r.x + r.w) * (float) scale));
-        const int y1 = juce::jlimit (0, image.getHeight(), (int) std::lround ((r.y + r.h) * (float) scale));
+        const int x0 = juce::jlimit (0, image.getWidth() - 1, (int) std::lround (r.x * regionScale));
+        const int y0 = juce::jlimit (0, image.getHeight() - 1, (int) std::lround (r.y * regionScale));
+        const int x1 = juce::jlimit (0, image.getWidth(), (int) std::lround ((r.x + r.w) * regionScale));
+        const int y1 = juce::jlimit (0, image.getHeight(), (int) std::lround ((r.y + r.h) * regionScale));
 
         juce::int64 ink = 0, area = 0;
         for (int y = y0; y < y1; ++y)
@@ -205,5 +270,10 @@ int main (int argc, char** argv)
     const int height = argc > 3 ? juce::String::fromUTF8 (argv[3]).getIntValue()
                                 : (int) eec::ui::metrics::designHeight;
 
-    return render (path, juce::jmax (320, width), juce::jmax (200, height), 2);
+    const int scale = argc > 4 ? juce::String::fromUTF8 (argv[4]).getIntValue() : 2;
+    const juce::String state = argc > 5 ? juce::String::fromUTF8 (argv[5]) : juce::String();   // "linkoff" or "clip"
+
+    if (! selfCheck())
+        return 1;
+    return render (path, juce::jmax (320, width), juce::jmax (200, height), juce::jlimit (1, 4, scale), state);
 }

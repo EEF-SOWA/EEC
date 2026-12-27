@@ -13,7 +13,7 @@ Look::Look()
     setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
     setColour (juce::PopupMenu::backgroundColourId, col::panelHi);
     setColour (juce::PopupMenu::textColourId, col::cream);
-    setColour (juce::PopupMenu::highlightedBackgroundColourId, col::red.withAlpha (0.75f));
+    setColour (juce::PopupMenu::highlightedBackgroundColourId, col::amber.withAlpha (0.30f));
     setColour (juce::TooltipWindow::backgroundColourId, col::panelHi);
     setColour (juce::TooltipWindow::textColourId, col::cream);
 }
@@ -27,16 +27,19 @@ juce::Font Look::silk (float height, float kerning)
 
 void Look::drawRaisedFace (juce::Graphics& g, juce::Rectangle<float> r, float corner, bool pressed)
 {
-    juce::ColourGradient grad (col::panelHi.brighter (0.06f), r.getTopLeft(),
-                               col::panel.darker (0.25f), r.getBottomLeft(), false);
-    if (pressed)
-        grad = juce::ColourGradient (col::groove, r.getTopLeft(),
-                                     col::panelHi.darker (0.30f), r.getBottomLeft(), false);
+    // Light comes from the upper left on every surface, so the gradient and the
+    // edge highlight both run along that diagonal.
+    juce::ColourGradient grad (pressed ? col::groove : col::panelHi.brighter (0.10f), r.getTopLeft(),
+                               pressed ? col::panelHi.darker (0.30f) : col::panel.brighter (0.02f),
+                               r.getBottomRight(), false);
     g.setGradientFill (grad);
     g.fillRoundedRectangle (r, corner);
 
-    g.setColour (pressed ? juce::Colours::black.withAlpha (0.55f)
-                         : juce::Colours::white.withAlpha (0.06f));
+    juce::ColourGradient edge (pressed ? juce::Colours::black.withAlpha (0.60f) : juce::Colours::white.withAlpha (0.16f),
+                               r.getTopLeft(),
+                               pressed ? juce::Colours::white.withAlpha (0.08f) : juce::Colours::black.withAlpha (0.45f),
+                               r.getBottomRight(), false);
+    g.setGradientFill (edge);
     g.drawRoundedRectangle (r.reduced (0.5f), corner, 1.0f);
 }
 
@@ -44,10 +47,10 @@ void Look::drawWell (juce::Graphics& g, juce::Rectangle<float> r, float corner)
 {
     g.setColour (col::groove);
     g.fillRoundedRectangle (r, corner);
-    g.setColour (juce::Colours::black.withAlpha (0.6f));
+    juce::ColourGradient edge (juce::Colours::black, r.getTopLeft(),
+                               juce::Colours::white.withAlpha (0.14f), r.getBottomRight(), false);
+    g.setGradientFill (edge);
     g.drawRoundedRectangle (r.reduced (0.5f), corner, 1.0f);
-    g.setColour (juce::Colours::white.withAlpha (0.05f));
-    g.drawLine (r.getX() + corner, r.getBottom() - 1.0f, r.getRight() - corner, r.getBottom() - 1.0f, 1.0f);
 }
 
 void Look::drawTickRing (juce::Graphics& g, juce::Point<float> centre, float radius, int ticks) const
@@ -76,18 +79,18 @@ void Look::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int hei
     const auto centre = area.getCentre();
     const float angle = rotaryStartAngle + juce::jlimit (0.0f, 1.0f, pos) * (rotaryEndAngle - rotaryStartAngle);
 
-    const auto accent = slider.getProperties().contains ("accent")
-                            ? juce::Colour ((juce::uint32) (int) slider.getProperties()["accent"])
-                            : col::amber;
+    const bool active = slider.isMouseOverOrDragging();
 
     drawTickRing (g, centre, radius * 0.97f, 11);
 
     // Value arc sits just inside the tick ring.
     const float arcRadius = radius * 0.86f;
     juce::Path arc;
-    arc.addCentredArc (centre.x, centre.y, arcRadius, arcRadius, 0.0f,
-                       rotaryStartAngle, angle, true);
-    g.setColour (accent.withAlpha (0.9f));
+    // Bipolar ranges (Output) read from 0 dB at twelve o'clock, not from the end stop.
+    const float arcOrigin = slider.getMinimum() < 0.0 ? 0.5f * (rotaryStartAngle + rotaryEndAngle)
+                                                      : rotaryStartAngle;
+    arc.addCentredArc (centre.x, centre.y, arcRadius, arcRadius, 0.0f, arcOrigin, angle, true);
+    g.setColour (active ? col::amber.brighter (0.25f) : col::amber);
     g.strokePath (arc, juce::PathStrokeType (3.2f, juce::PathStrokeType::curved,
                                              juce::PathStrokeType::rounded));
 
@@ -95,11 +98,11 @@ void Look::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int hei
     // Dark halo first: the cap has to separate from a graphite plate even at
     // small sizes.
     g.setColour (juce::Colours::black.withAlpha (0.5f));
-    g.fillEllipse (centre.x - bodyR - 3.0f, centre.y - bodyR - 2.0f + 1.5f,
+    g.fillEllipse (centre.x - bodyR - 1.0f, centre.y - bodyR - 1.0f,
                    (bodyR + 3.0f) * 2.0f, (bodyR + 3.0f) * 2.0f);
 
     // Turned cap: one light from the upper left, consistent on every knob.
-    juce::ColourGradient body (col::panelHi.brighter (0.34f),
+    juce::ColourGradient body (col::panelHi.brighter (active ? 0.50f : 0.34f),
                                centre.translated (-bodyR * 0.45f, -bodyR * 0.55f),
                                col::groove.brighter (0.16f),
                                centre.translated (bodyR * 0.55f, bodyR * 0.65f), true);
@@ -119,8 +122,8 @@ void Look::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int hei
 
     juce::Path rim;
     rim.addCentredArc (centre.x, centre.y, bodyR - 1.0f, bodyR - 1.0f, 0.0f,
-                       juce::MathConstants<float>::pi * 1.05f,
-                       juce::MathConstants<float>::pi * 1.95f, true);
+                       juce::MathConstants<float>::pi * 1.35f,
+                       juce::MathConstants<float>::pi * 2.15f, true);
     g.setColour (juce::Colours::white.withAlpha (0.18f));
     g.strokePath (rim, juce::PathStrokeType (1.4f));
 
@@ -137,12 +140,12 @@ void Look::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int hei
 
 juce::Font Look::getLabelFont (juce::Label&)
 {
-    return silk (10.0f, 0.10f);
+    return silk (metrics::legendSize, 0.10f);
 }
 
 juce::Font Look::getPopupMenuFont()
 {
-    return juce::Font { juce::FontOptions (12.0f) };
+    return juce::Font { juce::FontOptions (metrics::legendSize) };
 }
 } // namespace eec::ui
 

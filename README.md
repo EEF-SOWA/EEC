@@ -1,48 +1,111 @@
-# EEC — EEF LABs analog console summing
+# EEC 0.1.0
 
+EEC is an analog console summing emulation for macOS. It is two plug-ins: put
+`EEC` on every track and `EEC Bus` on the mix bus. Linked instances share one
+virtual console, so the level of each channel changes the headroom of the
+others and neighbouring strips bleed into each other.
+
+The character profiles are original first-pass designs. They have not been
+measured against a hardware console.
+
+![EEC channel strip](docs/eec-ui-channel.png)
+
+![EEC Bus](docs/eec-ui-bus.png)
+
+The images are offscreen renders of the real editor with seven simulated
+channels on the link.
+
+## Formats and requirements
+
+- VST3, AU, and Standalone
+- macOS 11 or later (deployment target). A default build targets the
+  architecture of the build machine.
+- Mono or stereo, with matching input and output
+- 35 samples of latency at 48 kHz, reported to the host
+
+There is no binary release. Build from source.
+
+## Signal path
+
+1. **Drive** gain, with automatic make-up so Drive changes colour more than level
+2. **Transformer** saturation of the low band (Iron, Punch, and Tube)
+3. **Line amp**: a biased tanh stage with antiderivative antialiasing. Its
+   headroom falls as this channel and the linked channels get louder
+4. **Presence and bandwidth** filters, which end the 2x oversampled section
+5. **Coupling capacitor** high-pass, noise, hum, and output trim
+6. **Crosstalk** from the two adjacent channel numbers (`EEC` only)
+
+The channel number seeds small component tolerances, so each strip is a
+slightly different unit: about +/-0.2 dB of gain spread across 72 channels.
+`EEC Bus` uses the same core, raises its noise floor with the number of linked
+channels, and does not take part in crosstalk.
+
+## Controls
+
+| Control | Function |
+| --- | --- |
+| CHARACTER | Pure, E-Series, Iron, Punch, or Tube |
+| DRIVE | Input gain into the line amp, up to 12, 15, or 18 dB by character |
+| INTERACTION | How strongly load and crosstalk affect this strip, 0 to 100 % |
+| OUTPUT | Output trim, -12 to +12 dB |
+| CHANNEL | Auto or 1 to 72. Auto takes the lowest free number and saves it with the session |
+| LINK | Connects this instance to the shared console |
+
+| Readout | Meaning |
+| --- | --- |
+| CONSOLE LOAD | `EEC`: load from the other channels. `EEC Bus`: 100 % at eight linked channels |
+| POSITION | This strip (amber), the two strips that can bleed into it (green), and the link counts |
+| CHANNELS | `EEC Bus` only: number of linked channels |
+| OUT dBFS | Output peak with peak hold. The clip lamp stays lit until you click the meter |
+
+Hold Shift for fine adjustment. Double-click a knob to restore its default.
+
+## Build and test
+
+You need CMake 3.22 or later, Ninja, and the Xcode command line tools. CMake
+downloads JUCE 8.0.9 and eon-platform.
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
 ```
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release            # FULL edition
-cmake -S . -B build-demo -G Ninja -DCMAKE_BUILD_TYPE=Release -DEEC_EDITION=DEMO
-cmake --build build && ctest --test-dir build --output-on-failure
-```
 
-Put `EEC` on every track and `EEC Bus` on the mix bus. See docs/PLAN-EEC-2026-10-27.md.
+The plug-ins are written to `build/EEC_artefacts/Release` and
+`build/EEC_Bus_artefacts/Release`. The build does not install them.
 
-## What the link does
+- `-DEEC_EDITION=DEMO` builds the demo edition with two characters. It has its
+  own names and plug-in codes.
+- `-DEEC_BUILD_PLUGINS=OFF` builds only the DSP core and its tests, without JUCE.
 
-Every instance owns one console channel number (Auto assigns the lowest free
-one and it is saved with the session). Linked instances share a lock-free
-registry in named shared memory: each strip's input power raises the others'
-load, the bus reads the live channel count for its summing noise gain, and
-each strip adds the crosstalk of its immediate neighbours after its own
-processing.
+To render the panel without a host:
 
-- **Drive** — saturation into the character's line amp; make-up is automatic,
-  so it changes colour, not level.
-- **Character** — one of five strips (Pure / E-Series / Iron / Punch / Tube).
-  The demo build ships the first two.
-- **Interaction** — how much the other channels and the crosstalk reach this
-  strip. At 0 the strips are independent.
-- **Channel** — Auto or 1-72; the number seeds the component tolerances, so
-  every strip in a session is a slightly different physical unit.
-- **Link** — master switch for the shared console. Off means fully
-  deterministic offline renders.
-
-## The panel
-
-One painted console faceplate per product on an 820x312 design grid: the
-character bank, Drive / Interaction / Output, the channel number, LINK, a real
-peak meter and the live console-load bar. Values that have no knob (assigned
-channel, neighbours, latency, console size) are printed as instrumentation
-instead of being invented as controls. Design notes:
-docs/UI-EEC-2026-10-27.md.
-
-```
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEEC_BUILD_UI_PREVIEW=ON
+```sh
 ./build/eec_preview_channel_artefacts/Release/eec_preview_channel panel.png
 ```
 
-The preview renders the real editor offscreen at 2x, writes a PNG and prints a
-per-region ink audit; it exits non-zero if the panel is blank.
+## Validation
 
-Measured behaviour: docs/TUNING-EEC-2026-10-27.md.
+Checked on 2026-12-27 on an Apple silicon Mac:
+
+- DSP, registry, and link tests, and the two offscreen UI checks
+- `pluginval` strictness 10 on both VST3 plug-ins, including editor tests
+
+`auval`, host sessions, and listening tests have not been done for this build.
+
+## Known limitations
+
+- Pre-release software. Not signed with a Developer ID and not notarized.
+- With LINK on, crosstalk arrives one block late and depends on the host's
+  processing order, so two renders can differ slightly. Turn LINK off for
+  repeatable renders.
+- Duplicating a track copies its channel number, which gives two identical strips.
+- `EEC Bus` has no summing-amp tuning of its own yet.
+- The UI uses the system font.
+- Windows is untested.
+
+## License
+
+No license has been chosen yet, so no permission to use, copy, or distribute
+this code is granted. EEC builds on JUCE 8 (AGPLv3 or a commercial JUCE license)
+and eon-platform (MIT).

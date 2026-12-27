@@ -60,7 +60,9 @@ public:
     bool isLinkActive() const noexcept { return linkActive.load(); }
     int  getLeakContributors() const noexcept { return leakCount.load(); }
     bool isCrossProcess() const noexcept { return link.isCrossProcess(); }
-    float getOutputPeak() const noexcept { return outputPeak.load(); }
+    /** Highest output peak since the last call, so blocks between two UI frames
+        are not missed. */
+    float takeOutputPeak() noexcept { return outputPeak.exchange (0.0f); }
     /** Shared-console load, normalised so 1.0 = a heavily driven console. */
     float getConsoleLoad() const noexcept { return consoleLoad.load(); }
 

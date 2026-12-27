@@ -11,7 +11,7 @@ void LedButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 {
     auto r = getLocalBounds().toFloat().reduced (0.5f);
     const bool on = getToggleState();
-    const float corner = bankItem ? 2.0f : 3.0f;
+    const float corner = metrics::corner;
 
     Look::drawRaisedFace (g, r, corner, down || on);
 
@@ -24,7 +24,7 @@ void LedButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     }
     else if (highlighted)
     {
-        g.setColour (juce::Colours::white.withAlpha (0.05f));
+        g.setColour (juce::Colours::white.withAlpha (0.08f));
         g.fillRoundedRectangle (r.reduced (1.0f), corner);
     }
 
@@ -39,8 +39,8 @@ void LedButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     g.setColour (on ? accent : juce::Colour (0xff2a2e33));
     g.fillEllipse (led.x - ledR, led.y - ledR, ledR * 2.0f, ledR * 2.0f);
 
-    auto textArea = r.withTrimmedLeft (ledR * 2.0f + 16.0f).withTrimmedRight (6.0f);
-    g.setFont (Look::silk (juce::jlimit (9.0f, 13.0f, r.getHeight() * 0.30f), 0.16f));
+    auto textArea = r.withTrimmedLeft (ledR * 2.0f + 20.0f).withTrimmedRight (6.0f);
+    g.setFont (Look::silk (r.getHeight() * 0.32f, 0.10f));
     g.setColour (on ? accent : col::cream);
     g.drawText (getButtonText(), textArea.toNearestInt(), juce::Justification::centredLeft);
 }
@@ -55,6 +55,7 @@ float PeakMeter::toNorm (float linearPeak) noexcept
 
 void PeakMeter::setLevel (float linearPeak)
 {
+    clipped = clipped || linearPeak >= 1.0f;
     const float norm = toNorm (linearPeak);
     level = norm > level ? norm : level * 0.86f;
     if (norm >= hold)
@@ -72,6 +73,11 @@ void PeakMeter::setLevel (float linearPeak)
 void PeakMeter::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat();
+    const auto lamp = r.removeFromTop (r.getHeight() * lampShare).withTrimmedBottom (4.0f);
+    Look::drawWell (g, lamp, 2.0f);
+    g.setColour (clipped ? col::red : col::red.withAlpha (0.18f));
+    g.fillRoundedRectangle (lamp.reduced (1.0f), 2.0f);
+
     Look::drawWell (g, r, 2.0f);
     auto bar = r.reduced (2.0f);
 
@@ -136,6 +142,34 @@ void LedBar::paint (juce::Graphics& g)
         juce::Colour c = i >= segments - 2 ? col::red : (i >= segments - 5 ? col::amber : col::green);
         g.setColour (on ? c : col::groove.brighter (0.20f));
         g.fillRoundedRectangle (seg, 1.0f);
+    }
+}
+void ConsoleMap::set (int newChannel, bool nowLinked, int newCount)
+{
+    if (channel == newChannel && linked == nowLinked && count == newCount)
+        return;
+    channel = newChannel;
+    linked = nowLinked;
+    count = newCount;
+    repaint();
+}
+
+void ConsoleMap::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat();
+    Look::drawWell (g, r, 2.0f);
+    const auto lane = r.reduced (2.0f);
+    const float pitch = lane.getWidth() / (float) strips;
+
+    for (int n = 1; n <= strips; ++n)
+    {
+        juce::Colour c = col::hair;
+        if (n == channel)
+            c = col::amber;
+        else if (n <= count || (channel > 0 && linked && std::abs (n - channel) == 1))
+            c = col::green;
+        g.setColour (c);
+        g.fillRect (lane.getX() + (float) (n - 1) * pitch, lane.getY(), pitch - 1.0f, lane.getHeight());
     }
 }
 } // namespace eec::ui

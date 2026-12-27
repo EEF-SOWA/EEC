@@ -6,19 +6,30 @@ namespace
 {
 // Design grid, in design units. Everything is expressed here so the panel can
 // be reasoned about (and re-tuned) without touching paint code.
-constexpr float kBankX = 30.0f, kBankY = 116.0f, kBankW = 176.0f;
-constexpr float kBankH = 44.0f, kBankGap = 7.0f;
-constexpr float kKnobColX[3] = { 220.0f, 402.0f, 584.0f };
-constexpr float kKnobColW = 174.0f;
-constexpr float kKnobTop = 116.0f, kKnobSize = 168.0f;
+constexpr float kLeft = 32.0f, kRight = 868.0f;
+constexpr float kLegendH = 16.0f;
 
-constexpr float kWellX = 568.0f, kWellY = 18.0f, kWellW = 140.0f, kWellH = 48.0f;
-constexpr float kChannelKnobCentreX = 520.0f, kChannelKnobCentreY = 46.0f;
-constexpr float kChannelKnobSize = 64.0f;
+constexpr float kHeaderRuleY = 88.0f, kCaptionY = 100.0f, kBodyY = 120.0f, kBodyH = 232.0f;
+constexpr float kBandRuleY = 316.0f, kBandTextY = 322.0f, kBandBarY = 340.0f, kBandBarH = 12.0f;
+constexpr float kFooterRuleY = 364.0f, kFooterY = 370.0f;
 
-constexpr float kMeterX = 812.0f, kMeterY = 116.0f, kMeterW = 34.0f, kMeterH = 244.0f;
+constexpr float kBankW = 168.0f, kBankH = 40.0f, kBankGap = 8.0f;
 
-constexpr float kKnobCentreY = kKnobTop + kKnobSize * 0.5f;
+// Drive is the hero; Interaction and Output are standard knobs on its axis.
+constexpr float kKnobAxisY = 212.0f;
+struct KnobPlace { const char* name; float centreX, size; };
+constexpr KnobPlace kKnobs[3] = { { "DRIVE", 328.0f, 192.0f },
+                                  { "INTERACTION", 524.0f, 144.0f },
+                                  { "OUTPUT", 692.0f, 144.0f } };
+
+constexpr float kLoadX = 224.0f, kLoadW = 192.0f;
+constexpr float kMapX = 440.0f, kMapW = 328.0f;
+
+constexpr float kChannelKnobX = 524.0f, kChannelKnobY = 48.0f, kChannelKnobSize = 64.0f;
+constexpr float kWellX = 564.0f, kWellY = 24.0f, kWellW = 104.0f, kWellH = 48.0f;
+constexpr float kLinkX = 692.0f, kLinkW = 176.0f;
+
+constexpr float kMeterW = 32.0f, kMeterX = kRight - kMeterW;
 } // namespace
 
 EecEditor::EecEditor (EecProcessor& p)
@@ -26,34 +37,46 @@ EecEditor::EecEditor (EecProcessor& p)
 {
     setLookAndFeel (&look);
 
-    setupKnob (drive, eec::params::drive, eec::ui::col::red, 3.0);
-    setupKnob (interaction, eec::params::interaction, eec::ui::col::blue, 50.0);
-    setupKnob (output, eec::params::output, eec::ui::col::amber, 0.0);
-    setupKnob (channel, eec::params::channel, eec::ui::col::creamDim, 0.0);
+    setupKnob (drive, eec::params::drive, "Drive", "Saturation into the line amp. Make-up gain is automatic.");
+    setupKnob (interaction, eec::params::interaction, "Interaction",
+               "How strongly signal load and neighbouring strips affect this one.");
+    setupKnob (output, eec::params::output, "Output", "Output trim, -12 to +12 dB.");
+    setupKnob (channel, eec::params::channel, "Channel",
+               "Console channel 1-72. Fully left is Auto. The number also seeds the component tolerances.");
 
     for (int i = 0; i < eec::kAvailableCharacters; ++i)
     {
         auto button = std::make_unique<eec::ui::LedButton> (juce::String (eec::characterProfile (i).name),
                                                             eec::ui::col::amber);
-        button->setBankItem (true);
-        button->setClickingTogglesState (false);
         button->onClick = [this, i] { selectCharacter (i); };
+        button->setMouseClickGrabsKeyboardFocus (false);
+        button->setHasFocusOutline (true);
         addAndMakeVisible (*button);
         characterButtons[(size_t) i] = std::move (button);
     }
 
-    linkButton.setClickingTogglesState (false);
+    // ButtonAttachment writes the toggle state, so the click has to flip it.
+    linkButton.setClickingTogglesState (true);
+    linkButton.setMouseClickGrabsKeyboardFocus (false);
+    linkButton.setHasFocusOutline (true);
+    linkButton.setTooltip ("Connects this instance to the shared console.");
     addAndMakeVisible (linkButton);
     linkAttachment = std::make_unique<ButtonAttachment> (proc.apvts, eec::params::link, linkButton);
 
+    outMeter.setTooltip ("Output peak, dBFS. Click to clear the clip lamp.");
     addAndMakeVisible (outMeter);
     addAndMakeVisible (loadBar);
+    consoleMap.setTooltip (EecProcessor::isBus ? "Number of linked channels."
+                                               : "This strip (amber) and the two strips that can bleed into it (green).");
+    addAndMakeVisible (consoleMap);
 
+    using namespace eec::ui::metrics;
     setResizable (true, true);
     if (auto* c = getConstrainer())
-        c->setFixedAspectRatio ((double) eec::ui::metrics::designWidth / (double) eec::ui::metrics::designHeight);
-    setResizeLimits (720, 320, 1350, 600);
-    setSize ((int) eec::ui::metrics::designWidth, (int) eec::ui::metrics::designHeight);
+        c->setFixedAspectRatio ((double) designWidth / (double) designHeight);
+    setResizeLimits (juce::roundToInt (designWidth * minScale), juce::roundToInt (designHeight * minScale),
+                     juce::roundToInt (designWidth * maxScale), juce::roundToInt (designHeight * maxScale));
+    setSize ((int) designWidth, (int) designHeight);
 
     startTimerHz (30);
     timerCallback();
@@ -65,10 +88,14 @@ EecEditor::~EecEditor()
     setLookAndFeel (nullptr);
 }
 
-void EecEditor::setupKnob (Knob& k, const char* paramId, juce::Colour accent, double defaultValue)
+void EecEditor::setupKnob (Knob& k, const char* paramId, const char* title, const char* tooltip)
 {
-    k.slider.getProperties().set ("accent", (int) accent.getARGB());
-    k.slider.setDoubleClickReturnValue (true, defaultValue);
+    k.slider.setTitle (title);
+    k.slider.setTooltip (tooltip);
+    k.slider.setWantsKeyboardFocus (true);
+    k.slider.setMouseClickGrabsKeyboardFocus (false);
+    k.slider.setHasFocusOutline (true);
+    k.slider.setVelocityModeParameters (1.0, 1, 0.0, true, juce::ModifierKeys::shiftModifier);
     k.slider.setRotaryParameters (juce::MathConstants<float>::pi * 1.25f,
                                   juce::MathConstants<float>::pi * 2.75f, true);
     addAndMakeVisible (k.slider);
@@ -92,7 +119,7 @@ void EecEditor::drawSilk (juce::Graphics& g, const juce::String& text, juce::Rec
                           float height, juce::Colour colour, juce::Justification justification,
                           float kerning) const
 {
-    g.setFont (eec::ui::Look::silk (juce::jmax (7.0f, height * designScale), kerning));
+    g.setFont (eec::ui::Look::silk (height * designScale, kerning));
     g.setColour (colour);
     g.drawText (text, area, justification, false);
 }
@@ -105,19 +132,18 @@ void EecEditor::resized()
     designOffsetY = (h - eec::ui::metrics::designHeight * designScale) * 0.5f;
 
     for (int i = 0; i < eec::kAvailableCharacters; ++i)
-        if (characterButtons[(size_t) i] != nullptr)
-            characterButtons[(size_t) i]->setBounds (
-                layout (kBankX, kBankY + (float) i * (kBankH + kBankGap), kBankW, kBankH).toNearestInt());
+        characterButtons[(size_t) i]->setBounds (
+            layout (kLeft, kBodyY + (float) i * (kBankH + kBankGap), kBankW, kBankH).toNearestInt());
 
-    linkButton.setBounds (layout (730.0f, 26.0f, 146.0f, 42.0f).toNearestInt());
+    juce::Slider* const sliders[3] = { &drive.slider, &interaction.slider, &output.slider };
+    for (int i = 0; i < 3; ++i)
+        sliders[i]->setBounds (centredKnob (kKnobs[i].centreX, kKnobAxisY, kKnobs[i].size).toNearestInt());
+    channel.slider.setBounds (centredKnob (kChannelKnobX, kChannelKnobY, kChannelKnobSize).toNearestInt());
 
-    drive.slider.setBounds (centredKnob (kKnobColX[0] + kKnobColW * 0.5f, kKnobCentreY, kKnobSize).toNearestInt());
-    interaction.slider.setBounds (centredKnob (kKnobColX[1] + kKnobColW * 0.5f, kKnobCentreY, kKnobSize).toNearestInt());
-    output.slider.setBounds (centredKnob (kKnobColX[2] + kKnobColW * 0.5f, kKnobCentreY, kKnobSize).toNearestInt());
-    channel.slider.setBounds (centredKnob (kChannelKnobCentreX, kChannelKnobCentreY, kChannelKnobSize).toNearestInt());
-
-    outMeter.setBounds (layout (kMeterX, kMeterY, kMeterW, kMeterH).toNearestInt());
-    loadBar.setBounds (layout (220.0f, 326.0f, 144.0f, 16.0f).toNearestInt());
+    linkButton.setBounds (layout (kLinkX, kWellY, kLinkW, kWellH).toNearestInt());
+    outMeter.setBounds (layout (kMeterX, kBodyY, kMeterW, kBodyH).toNearestInt());
+    loadBar.setBounds (layout (kLoadX, kBandBarY, kLoadW, kBandBarH).toNearestInt());
+    consoleMap.setBounds (layout (kMapX, kBandBarY, kMapW, kBandBarH).toNearestInt());
 
     panelCache = {};
 }
@@ -129,127 +155,84 @@ void EecEditor::rebuildPanel()
     juce::Graphics g (panelCache);
     g.addTransform (juce::AffineTransform::scale (2.0f));
 
+    using namespace eec::ui;
+    const auto left = juce::Justification::centredLeft;
+    const auto right = juce::Justification::centredRight;
+    const auto centred = juce::Justification::centred;
     const auto plate = layout (8.0f, 8.0f, 884.0f, 384.0f);
 
-    // Matte plate: one soft vertical gradient, a light top edge and a dark
-    // inner border. No texture: this is painted metal, not paper.
-    juce::ColourGradient plateGrad (eec::ui::col::panel.brighter (0.06f), plate.getTopLeft(),
-                                     eec::ui::col::panel.darker (0.22f), plate.getBottomLeft(), false);
-    g.setGradientFill (plateGrad);
-    g.fillRoundedRectangle (plate, eec::ui::metrics::corner);
-    g.setColour (juce::Colours::white.withAlpha (0.07f));
-    g.drawRoundedRectangle (plate.reduced (0.5f), eec::ui::metrics::corner, 1.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.6f));
-    g.drawRoundedRectangle (plate.reduced (1.5f), eec::ui::metrics::corner, 1.0f);
+    // Matte plate lit from the upper left, like every control on it.
+    g.setGradientFill (juce::ColourGradient (col::panel.brighter (0.10f), plate.getTopLeft(),
+                                             col::panel.darker (0.25f), plate.getBottomRight(), false));
+    g.fillRoundedRectangle (plate, metrics::corner);
+    g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.20f), plate.getTopLeft(),
+                                             juce::Colours::black.withAlpha (0.50f), plate.getBottomRight(), false));
+    g.drawRoundedRectangle (plate.reduced (0.5f), metrics::corner, 1.0f);
 
-    // Wordmark block: name, model line, revision, then the one-line promise.
-    drawSilk (g, "EEC", layout (30.0f, 6.0f, 90.0f, 46.0f), 34.0f, eec::ui::col::cream,
-              juce::Justification::centredLeft, 0.24f);
-#if EEC_DEMO
-    drawSilk (g, "DEMO", layout (112.0f, 24.0f, 60.0f, 14.0f), 10.0f, eec::ui::col::red,
-              juce::Justification::centredLeft, 0.18f);
-#endif
-    drawSilk (g, EecProcessor::isBus ? "SUMMING BUS" : "CHANNEL STRIP", layout (170.0f, 12.0f, 290.0f, 15.0f),
-              11.0f, eec::ui::col::creamDim, juce::Justification::centredLeft, 0.22f);
-    drawSilk (g, EecProcessor::isBus ? "E-SERIES - REV 2 - 8 CHANNELS" : "E-SERIES - REV 2 - 72 CHANNELS",
-              layout (170.0f, 30.0f, 290.0f, 12.0f), 9.0f, eec::ui::col::creamFaint,
-              juce::Justification::centredLeft, 0.20f);
-    drawSilk (g, EecProcessor::isBus ? "SHARED CONSOLE LOAD - TRANSFORMER OUTPUT"
-                                     : "TRANSFORMER COLOUR - SHARED LOAD - CROSSTALK",
-              layout (30.0f, 54.0f, 420.0f, 14.0f), 10.0f, eec::ui::col::creamDim,
-              juce::Justification::centredLeft, 0.16f);
+    drawSilk (g, "EEC", layout (kLeft, 24.0f, 120.0f, 48.0f), metrics::wordmarkSize, col::cream, left);
+    drawSilk (g, EecProcessor::isBus ? "SUMMING BUS" : "CHANNEL STRIP", layout (160.0f, 30.0f, 220.0f, kLegendH),
+              metrics::legendSize, col::cream, left);
+    drawSilk (g, EEC_DEMO ? "DEMO EDITION" : "ANALOG CONSOLE", layout (160.0f, 50.0f, 220.0f, kLegendH),
+              metrics::legendSize, col::creamDim, left);
 
-    // Channel readout well (number is painted live).
-    eec::ui::Look::drawWell (g, layout (kWellX, kWellY, kWellW, kWellH), 4.0f);
-    drawSilk (g, "CHANNEL", layout (kWellX, kWellY + kWellH + 3.0f, kWellW, 10.0f), 8.5f,
-              eec::ui::col::creamDim, juce::Justification::centred, 0.22f);
-    drawSilk (g, "CH SET", layout (kChannelKnobCentreX - 32.0f, 80.0f, 64.0f, 10.0f), 8.5f,
-              eec::ui::col::creamFaint, juce::Justification::centred, 0.22f);
+    drawSilk (g, "CHANNEL", layout (384.0f, 30.0f, 96.0f, kLegendH), metrics::legendSize, col::creamDim, right);
+    Look::drawWell (g, layout (kWellX, kWellY, kWellW, kWellH), metrics::corner);
 
-    // Header rule with the single red brand segment.
-    const float ruleY = layout (0.0f, 96.0f, 0.0f, 0.0f).getY();
-    g.setColour (eec::ui::col::hair);
-    g.drawLine (layout (30.0f, 0.0f, 0.0f, 0.0f).getX(), ruleY,
-                layout (870.0f, 0.0f, 0.0f, 0.0f).getX(), ruleY, 1.0f);
-    g.setColour (eec::ui::col::red);
-    g.drawLine (layout (30.0f, 0.0f, 0.0f, 0.0f).getX(), ruleY,
-                layout (86.0f, 0.0f, 0.0f, 0.0f).getX(), ruleY, 2.5f);
+    g.setColour (col::hair);
+    for (float y : { kHeaderRuleY, kFooterRuleY })
+        g.fillRect (layout (kLeft, y, kRight - kLeft, 1.0f));
+    g.fillRect (layout (kLoadX, kBandRuleY, kMapX + kMapW - kLoadX, 1.0f));
 
-    // Section captions, large enough to read at 1x.
-    drawSilk (g, "CHARACTER", layout (kBankX, 102.0f, kBankW, 12.0f), eec::ui::metrics::legendSize,
-              eec::ui::col::creamDim, juce::Justification::centredLeft, 0.22f);
-    const char* knobNames[3] = { "DRIVE", "INTERACTION", "OUTPUT" };
-    for (int i = 0; i < 3; ++i)
-        drawSilk (g, knobNames[i], layout (kKnobColX[i], 102.0f, kKnobColW, 12.0f),
-                  eec::ui::metrics::legendSize, eec::ui::col::creamDim,
-                  juce::Justification::centred, 0.22f);
-    drawSilk (g, "OUT", layout (kMeterX - 30.0f, 102.0f, kMeterW + 30.0f, 12.0f),
-              eec::ui::metrics::legendSize, eec::ui::col::creamDim,
-              juce::Justification::centredRight, 0.22f);
+    drawSilk (g, "CHARACTER", layout (kLeft, kCaptionY, kBankW, kLegendH), metrics::legendSize, col::creamDim, left);
+    for (const auto& k : kKnobs)
+        drawSilk (g, k.name, layout (k.centreX - 80.0f, kKnobAxisY - k.size * 0.5f - kLegendH, 160.0f, kLegendH),
+                  metrics::legendSize, col::creamDim, centred);
+    drawSilk (g, "OUT dBFS", layout (kRight - 96.0f, kCaptionY, 96.0f, kLegendH), metrics::legendSize, col::creamDim, right);
 
     // Meter scale, printed in the gutter so the bar itself stays clean.
-    for (int db : { -6, -12, -24, -36, -48 })
+    const float barH = kBodyH * (1.0f - PeakMeter::lampShare);
+    for (int db : { 0, -6, -12, -24, -36, -48 })
     {
-        const float t = (float) (db + 60) / 60.0f;
-        const float y = layout (0.0f, kMeterY + kMeterH * (1.0f - t), 0.0f, 0.0f).getY();
-        drawSilk (g, juce::String (db), layout (kMeterX - 40.0f, kMeterY + kMeterH * (1.0f - t) - 5.0f,
-                                              30.0f, 10.0f), 8.5f, eec::ui::col::creamFaint,
-                  juce::Justification::centredRight, 0.02f);
-        g.setColour (eec::ui::col::hair);
-        g.drawLine (layout (kMeterX - 7.0f, 0.0f, 0.0f, 0.0f).getX(), y,
-                    layout (kMeterX - 1.0f, 0.0f, 0.0f, 0.0f).getX(), y, 1.0f);
+        const float y = kBodyY + kBodyH - barH * (float) (db + 60) / 60.0f;
+        drawSilk (g, juce::String (db), layout (kMeterX - 52.0f, y - kLegendH * 0.5f, 40.0f, kLegendH),
+                  metrics::legendSize, col::creamDim, right, 0.02f);
+        g.setColour (col::hair);
+        g.fillRect (layout (kMeterX - 8.0f, y - 0.5f, 4.0f, 1.0f));
     }
 
-    // Bottom status band: a rule above it, load bar and the console readouts.
-    const float bandY = layout (0.0f, 318.0f, 0.0f, 0.0f).getY();
-    g.setColour (eec::ui::col::hair);
-    g.drawLine (layout (220.0f, 0.0f, 0.0f, 0.0f).getX(), bandY,
-                layout (790.0f, 0.0f, 0.0f, 0.0f).getX(), bandY, 1.0f);
+    drawSilk (g, "CONSOLE LOAD", layout (kLoadX, kBandTextY, kLoadW, kLegendH), metrics::legendSize, col::creamDim, left);
+    drawSilk (g, EecProcessor::isBus ? "CHANNELS" : "POSITION", layout (kMapX, kBandTextY, kMapW, kLegendH),
+              metrics::legendSize, col::creamDim, left);
 
-    drawSilk (g, "LOAD", layout (220.0f, 348.0f, 40.0f, 12.0f), 8.5f,
-              eec::ui::col::creamFaint, juce::Justification::centredLeft, 0.20f);
-
-    // Footer: latency (live), hint, maker.
-    const float footerY = layout (0.0f, 374.0f, 0.0f, 0.0f).getY();
-    g.setColour (eec::ui::col::hair);
-    g.drawLine (layout (30.0f, 0.0f, 0.0f, 0.0f).getX(), footerY,
-                layout (870.0f, 0.0f, 0.0f, 0.0f).getX(), footerY, 1.0f);
-    drawSilk (g, "SHIFT = FINE DRAG - DOUBLE-CLICK = DEFAULT", layout (250.0f, 378.0f, 380.0f, 12.0f),
-              eec::ui::metrics::footerSize, eec::ui::col::creamDim, juce::Justification::centred, 0.16f);
-    drawSilk (g, "EEFL - EON CONSOLE", layout (650.0f, 378.0f, 220.0f, 12.0f),
-              eec::ui::metrics::footerSize, eec::ui::col::creamDim, juce::Justification::centredRight, 0.18f);
+    drawSilk (g, "SHIFT: FINE    DOUBLE-CLICK: DEFAULT", layout (250.0f, kFooterY, 400.0f, kLegendH),
+              metrics::legendSize, col::creamDim, centred);
+    drawSilk (g, "EON AUDIO", layout (kRight - 200.0f, kFooterY, 200.0f, kLegendH), metrics::legendSize, col::creamDim, right);
 }
 
 void EecEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (eec::ui::col::desk);
+    using namespace eec::ui;
+    const auto left = juce::Justification::centredLeft;
+    const auto right = juce::Justification::centredRight;
+    const auto centred = juce::Justification::centred;
+
+    g.fillAll (col::desk);
     if (panelCache.isNull())
         rebuildPanel();
     g.drawImage (panelCache, getLocalBounds().toFloat());
 
-    // Knob values, printed large under each knob.
+    // Knob values sit in the open bottom of each tick ring.
     const juce::String* const values[3] = { &driveValue, &interactionValue, &outputValue };
+    const juce::Slider* const sliders[3] = { &drive.slider, &interaction.slider, &output.slider };
     for (int i = 0; i < 3; ++i)
-        drawSilk (g, *values[i], layout (kKnobColX[i], 292.0f, kKnobColW, 20.0f),
-                  eec::ui::metrics::valueSize, eec::ui::col::cream, juce::Justification::centred, 0.10f);
+        drawSilk (g, *values[i], layout (kKnobs[i].centreX - 80.0f, kKnobAxisY + kKnobs[i].size * 0.35f + 6.0f, 160.0f, 24.0f),
+                  metrics::valueSize, sliders[i] == activeKnob ? col::amber : col::cream, centred, 0.04f);
 
-    drawSilk (g, channelValue, layout (kWellX, kWellY, kWellW, kWellH), eec::ui::metrics::numberSize,
-              proc.isLinkActive() && ! EecProcessor::isBus ? eec::ui::col::amber : eec::ui::col::cream,
-              juce::Justification::centred, 0.08f);
-
-    drawSilk (g, loadValue, layout (256.0f, 348.0f, 108.0f, 14.0f), 11.0f, eec::ui::col::cream,
-              juce::Justification::centredRight, 0.06f);
-    drawSilk (g, neighbourValue, layout (384.0f, 324.0f, 180.0f, 13.0f), 10.0f,
-              eec::ui::col::cream, juce::Justification::centredLeft, 0.14f);
-    drawSilk (g, consoleValue, layout (384.0f, 342.0f, 180.0f, 13.0f), 10.0f,
-              eec::ui::col::creamDim, juce::Justification::centredLeft, 0.14f);
-    drawSilk (g, characterValue, layout (566.0f, 316.0f, 224.0f, 22.0f), 14.0f,
-              eec::ui::col::cream, juce::Justification::centredLeft, 0.16f);
-    drawSilk (g, channelMode, layout (566.0f, 342.0f, 224.0f, 13.0f), 9.5f,
-              eec::ui::col::creamDim, juce::Justification::centredLeft, 0.16f);
-
-    drawSilk (g, latencyValue, layout (30.0f, 378.0f, 220.0f, 12.0f), eec::ui::metrics::footerSize,
-              eec::ui::col::creamDim, juce::Justification::centredLeft, 0.16f);
+    drawSilk (g, channelMode, layout (384.0f, 50.0f, 96.0f, kLegendH), metrics::legendSize, col::cream, right);
+    drawSilk (g, channelValue, layout (kWellX, kWellY, kWellW, kWellH), metrics::numberSize, col::amber, centred);
+    drawSilk (g, loadValue, layout (kLoadX, kBandTextY, kLoadW, kLegendH), metrics::legendSize, col::cream, right);
+    drawSilk (g, consoleValue, layout (kMapX, kBandTextY, kMapW, kLegendH), metrics::legendSize, col::cream, right);
+    drawSilk (g, latencyValue, layout (kLeft, kFooterY, 220.0f, kLegendH), metrics::legendSize, col::creamDim, left);
 }
 
 void EecEditor::setText (juce::String& target, const juce::String& next)
@@ -276,11 +259,17 @@ void EecEditor::timerCallback()
     const int character = juce::jlimit (0, eec::kAvailableCharacters - 1,
                                        (int) std::lround (proc.apvts.getRawParameterValue (eec::params::character)->load()));
     for (int i = 0; i < eec::kAvailableCharacters; ++i)
-        if (characterButtons[(size_t) i] != nullptr)
-            characterButtons[(size_t) i]->setToggleState (i == character, juce::dontSendNotification);
+        characterButtons[(size_t) i]->setToggleState (i == character, juce::dontSendNotification);
 
-    linkButton.setToggleState (proc.apvts.getRawParameterValue (eec::params::link)->load() > 0.5f,
-                               juce::dontSendNotification);
+    const juce::Slider* nowActive = nullptr;
+    for (const auto* k : { &drive, &interaction, &output })
+        if (k->slider.isMouseOverOrDragging())
+            nowActive = &k->slider;
+    if (nowActive != activeKnob)
+    {
+        activeKnob = nowActive;
+        repaint();
+    }
 
     const auto& prof = eec::characterProfile (character);
     const double driveDb = (double) proc.apvts.getRawParameterValue (eec::params::drive)->load() / 10.0 * prof.driveDbMax;
@@ -293,38 +282,41 @@ void EecEditor::timerCallback()
     nextInteraction << (int) std::lround (proc.apvts.getRawParameterValue (eec::params::interaction)->load()) << " %";
     setText (interactionValue, nextInteraction);
 
-    const double outDb = (double) proc.apvts.getRawParameterValue (eec::params::output)->load();
+    // Rounded first, so a tiny negative value does not print as "-0.0".
+    const double outDb = std::round ((double) proc.apvts.getRawParameterValue (eec::params::output)->load() * 10.0) / 10.0 + 0.0;
     juce::String nextOutput;
-    nextOutput << (outDb >= 0.0 ? "+" : "") << juce::String (outDb, 1) << " dB";
+    nextOutput << (outDb > 0.0 ? "+" : "") << juce::String (outDb, 1) << " dB";
     setText (outputValue, nextOutput);
 
     const int manual = (int) std::lround (proc.apvts.getRawParameterValue (eec::params::channel)->load());
     const int resolved = proc.getResolvedChannel();
     setText (channelValue, juce::String (resolved).paddedLeft ('0', 2));
-    setText (channelMode, manual > 0 ? "MODE MANUAL" : "MODE AUTO");
+    setText (channelMode, manual > 0 ? "MANUAL" : "AUTO");
 
-    const int links = proc.getLiveChannelCount();
-    const int neighbours = proc.getLeakContributors();
-    const float load = proc.getConsoleLoad();
+    // The link state comes from the audio callback, so a stopped host reads IDLE.
+    const bool linkOn = proc.apvts.getRawParameterValue (eec::params::link)->load() > 0.5f;
+    const bool active = linkOn && proc.isLinkActive();
+    const float load = active ? proc.getConsoleLoad() : 0.0f;
+    setText (loadValue, active ? juce::String (juce::roundToInt (load * 100.0f)) + " %" : juce::String ("-"));
 
-    juce::String nextLoad;
-    nextLoad << juce::String (load * 100.0f, 0) << " %";
-    setText (loadValue, nextLoad);
-
-    juce::String nextNeighbours;
-    nextNeighbours << "NEIGHBOURS " << neighbours;
-    setText (neighbourValue, nextNeighbours);
-
-    juce::String nextConsole;
-    nextConsole << (proc.isLinkActive() ? "LINKED " : "LINK OFF ") << links << " CH";
+    juce::String nextConsole (linkOn ? "LINK IDLE" : "LINK OFF");
+    if (active)
+    {
+        nextConsole = juce::String (proc.getLiveChannelCount()) + " LINKED";
+        if (! EecProcessor::isBus)
+            nextConsole << " / " << proc.getLeakContributors() << " ADJACENT";
+    }
     setText (consoleValue, nextConsole);
 
-    setText (characterValue, juce::String (prof.name).toUpperCase());
+    if (EecProcessor::isBus)
+        consoleMap.showCount (active ? proc.getLiveChannelCount() : 0);
+    else
+        consoleMap.showPosition (resolved, active);
 
     juce::String nextLatency;
-    nextLatency << "LATENCY " << proc.getLatencySamples() << " SMP";
+    nextLatency << "LATENCY " << proc.getLatencySamples() << " SAMPLES";
     setText (latencyValue, nextLatency);
 
-    outMeter.setLevel (proc.getOutputPeak());
+    outMeter.setLevel (proc.takeOutputPeak());
     loadBar.setValue (load);
 }

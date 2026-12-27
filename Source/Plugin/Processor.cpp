@@ -199,7 +199,8 @@ void EecProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     float peak = 0.0f;
     for (int s = 0; s < numCh; ++s)
         peak = std::max (peak, buffer.getMagnitude (s, 0, numSamples));
-    outputPeak.store (std::isfinite (peak) ? peak : 0.0f);
+    if (std::isfinite (peak) && peak > outputPeak.load())
+        outputPeak.store (peak);
 }
 
 void EecProcessor::timerCallback()
