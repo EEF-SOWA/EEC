@@ -15,7 +15,7 @@ if(DEFINED FETCHCONTENT_SOURCE_DIR_EON_PLATFORM)
     message(STATUS "EEC: eon-platform from local tree ${FETCHCONTENT_SOURCE_DIR_EON_PLATFORM}")
 endif()
 FetchContent_Declare(eon_platform
-    GIT_REPOSITORY https://github.com/eefsowa-source/eon-platform.git
+    GIT_REPOSITORY https://github.com/EEF-SOWA/eon-platform.git
     GIT_TAG        ${EEC_EON_PLATFORM_REF})
 FetchContent_MakeAvailable(eon_platform)
 

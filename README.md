@@ -1,71 +1,69 @@
 # EEC 0.1.0
 
-**English** | [한국어](README.ko.md)
+**한국어** | [English](README.en.md)
 
-EEC is an analog console summing emulation for macOS. It is two plug-ins: put
-`EEC` on every track and `EEC Bus` on the mix bus. Linked instances share one
-virtual console, so the level of each channel changes the headroom of the
-others and neighbouring strips bleed into each other.
+EEC는 macOS용 아날로그 콘솔 서밍 에뮬레이션입니다. 두 개의 플러그인으로 구성되어 있으며, 각 트랙에 `EEC`를 걸고 믹스 버스에 `EEC Bus`를 겁니다. 링크된 인스턴스들은 하나의 가상 콘솔을 공유하므로, 각 채널의 레벨이 다른 채널의 헤드룸에 영향을 주고 인접한 채널 스트립 간 크로스토크가 발생합니다.
 
-The character profiles are original first-pass designs. They have not been
-measured against a hardware console.
+캐릭터 프로파일은 자체적으로 설계한 1차 버전이며, 실제 하드웨어 콘솔을 측정해 모델링한 것은 아닙니다.
 
 ![EEC channel strip](docs/eec-ui-channel.png)
 
 ![EEC Bus](docs/eec-ui-bus.png)
 
-The images are offscreen renders of the real editor with seven simulated
-channels on the link.
+위 이미지는 링크에 7개의 가상 채널이 연결된 상태에서 실제 에디터를 오프스크린 렌더링한 결과입니다.
 
-## Formats and requirements
+## 다운로드
 
-- VST3, AU, and Standalone
-- macOS 11 or later (deployment target). A default build targets the
-  architecture of the build machine.
-- Mono or stereo, with matching input and output
-- 35 samples of latency at 48 kHz, reported to the host
+**[최신 릴리스 다운로드](https://github.com/EEF-SOWA/EEC/releases/latest)**
 
-There is no binary release. Build from source.
+| 플랫폼 | 파일 | 포맷 |
+| --- | --- | --- |
+| macOS (Apple silicon, macOS 15 이상) | `EEC-macOS.zip` | VST3, AU, Standalone |
+| Windows x64 | `EEC-Windows-x64.zip` | VST3, Standalone |
 
-## Signal path
+설치 방법은 ZIP에 들어 있는 `INSTALL.txt`를 참고하세요. macOS 빌드는 ad-hoc 서명만 되어 있고 공증되지 않아 처음 실행할 때 차단될 수 있습니다. Windows 빌드는 GitHub Actions에서 자동으로 빌드하며, DAW에서 테스트하지 않았습니다.
 
-1. **Drive** gain, with automatic make-up so Drive changes colour more than level
-2. **Transformer** saturation of the low band (Iron, Punch, and Tube)
-3. **Line amp**: a biased tanh stage with antiderivative antialiasing. Its
-   headroom falls as this channel and the linked channels get louder
-4. **Presence and bandwidth** filters, which end the 2x oversampled section
-5. **Coupling capacitor** high-pass, noise, hum, and output trim
-6. **Crosstalk** from the two adjacent channel numbers (`EEC` only)
+## 지원 포맷 및 요구 사항
 
-The channel number seeds small component tolerances, so each strip is a
-slightly different unit: about +/-0.2 dB of gain spread across 72 channels.
-`EEC Bus` uses the same core, raises its noise floor with the number of linked
-channels, and does not take part in crosstalk.
+- VST3, AU, Standalone
+- macOS 11 이상 (배포 타깃 기준). 기본 빌드는 빌드 머신의 아키텍처를 타깃으로 합니다.
+- 모노 또는 스테레오 (입출력 채널 수 일치)
+- 48 kHz 기준 35샘플 레이턴시 (호스트에 보고됨)
 
-## Controls
+## 신호 경로
 
-| Control | Function |
+1. **Drive** 게인: 오토 메이크업이 적용되어 레벨보다는 음색 변화에 집중합니다.
+2. **Transformer** 저역대 새추레이션 (Iron, Punch, Tube)
+3. **Line amp**: ADAA(antiderivative antialiasing)가 적용된 바이어스 tanh 스테이지. 현재 채널과 링크된 채널들의 레벨이 커질수록 헤드룸이 줄어듭니다.
+4. **Presence 및 bandwidth** 필터: 여기까지 2x 오버샘플링 구간입니다.
+5. **Coupling capacitor** 하이패스, 노이즈, 험(hum), 출력 트림
+6. 인접한 양옆 채널 번호에서 유입되는 **Crosstalk** (`EEC` 전용)
+
+채널 번호를 시드로 사용해 미세한 부품 편차를 부여하므로 각 스트립이 조금씩 다른 개체처럼 동작합니다(72개 채널에 걸쳐 약 +/-0.2 dB의 게인 편차). `EEC Bus`는 동일한 코어를 사용하며 링크된 채널 수에 따라 노이즈 플로어가 올라가고, 크로스토크에는 참여하지 않습니다.
+
+## 조작법
+
+| 컨트롤 | 기능 |
 | --- | --- |
-| CHARACTER | Pure, E-Series, Iron, Punch, or Tube |
-| DRIVE | Input gain into the line amp, up to 12, 15, or 18 dB by character |
-| INTERACTION | How strongly load and crosstalk affect this strip, 0 to 100 % |
-| OUTPUT | Output trim, -12 to +12 dB |
-| CHANNEL | Auto or 1 to 72. Auto takes the lowest free number and saves it with the session |
-| LINK | Connects this instance to the shared console |
+| CHARACTER | Pure, E-Series, Iron, Punch, Tube 중 선택 |
+| DRIVE | 라인 앰프 입력 게인, 캐릭터에 따라 최대 12, 15, 또는 18 dB |
+| INTERACTION | 콘솔 부하와 크로스토크가 이 스트립에 영향을 미치는 정도 (0 ~ 100 %) |
+| OUTPUT | 출력 트림 (-12 ~ +12 dB) |
+| CHANNEL | Auto 또는 1 ~ 72. Auto는 비어 있는 가장 낮은 번호를 배정하며 세션과 함께 저장됩니다 |
+| LINK | 이 인스턴스를 공유 콘솔에 연결 |
 
-| Readout | Meaning |
+| 표시기 | 의미 |
 | --- | --- |
-| CONSOLE LOAD | `EEC`: load from the other channels. `EEC Bus`: 100 % at eight linked channels |
-| POSITION | This strip (amber), the two strips that can bleed into it (green), and the link counts |
-| CHANNELS | `EEC Bus` only: number of linked channels |
-| OUT dBFS | Output peak with peak hold. The clip lamp stays lit until you click the meter |
+| CONSOLE LOAD | `EEC`: 다른 채널들로부터의 부하. `EEC Bus`: 링크된 채널이 8개일 때 100 % |
+| POSITION | 현재 스트립(주황), 이 채널로 크로스토크가 유입될 수 있는 인접 스트립 2개(초록), 링크 수 표시 |
+| CHANNELS | `EEC Bus` 전용: 링크된 채널 수 |
+| OUT dBFS | 피크 홀드가 포함된 출력 피크 미터. 클립 램프는 미터를 클릭할 때까지 유지됩니다 |
 
-Hold Shift for fine adjustment. Double-click a knob to restore its default.
+Shift 키를 누른 채 드래그하면 미세 조절이 가능하며, 노브를 더블 클릭하면 기본값으로 초기화됩니다.
 
-## Build and test
+## 빌드 및 테스트
 
-You need CMake 3.22 or later, Ninja, and the Xcode command line tools. CMake
-downloads JUCE 8.0.9 and eon-platform.
+CMake 3.22 이상, Ninja, Xcode Command Line Tools가 필요합니다. CMake가 JUCE 8.0.9와 eon-platform을 자동으로 다운로드합니다.
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -73,41 +71,35 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-The plug-ins are written to `build/EEC_artefacts/Release` and
-`build/EEC_Bus_artefacts/Release`. The build does not install them.
+빌드된 플러그인은 `build/EEC_artefacts/Release`와 `build/EEC_Bus_artefacts/Release`에 생성되며 자동으로 설치되지는 않습니다.
 
-- `-DEEC_EDITION=DEMO` builds the demo edition with two characters. It has its
-  own names and plug-in codes.
-- `-DEEC_BUILD_PLUGINS=OFF` builds only the DSP core and its tests, without JUCE.
+- `-DEEC_EDITION=DEMO`: 캐릭터 2종이 포함된 데모 에디션을 빌드합니다. 별도의 이름과 플러그인 코드를 사용합니다.
+- `-DEEC_BUILD_PLUGINS=OFF`: JUCE 없이 DSP 코어와 테스트만 빌드합니다.
 
-To render the panel without a host:
+호스트 없이 패널 이미지를 렌더링하려면:
 
 ```sh
 ./build/eec_preview_channel_artefacts/Release/eec_preview_channel panel.png
 ```
 
-## Validation
+## 검증
 
-Checked on 2026-12-27 on an Apple silicon Mac:
+2026-12-27 Apple silicon Mac에서 확인:
 
-- DSP, registry, and link tests, and the two offscreen UI checks
-- `pluginval` strictness 10 on both VST3 plug-ins, including editor tests
+- DSP, 레지스트리, 링크 테스트 및 오프스크린 UI 검사 2종 통과
+- 두 VST3 플러그인 모두 에디터 테스트를 포함해 `pluginval` strictness 10 통과
 
-`auval`, host sessions, and listening tests have not been done for this build.
+이 빌드에 대한 `auval`, 호스트 세션 테스트 및 청취 테스트는 아직 수행하지 않았습니다.
 
-## Known limitations
+## 알려진 제한 사항
 
-- Pre-release software. Not signed with a Developer ID and not notarized.
-- With LINK on, crosstalk arrives one block late and depends on the host's
-  processing order, so two renders can differ slightly. Turn LINK off for
-  repeatable renders.
-- Duplicating a track copies its channel number, which gives two identical strips.
-- `EEC Bus` has no summing-amp tuning of its own yet.
-- The UI uses the system font.
-- Windows is untested.
+- 프리릴리스 소프트웨어입니다. Developer ID 서명 및 공증(notarization)이 되어 있지 않습니다.
+- LINK가 켜져 있으면 크로스토크가 1블록 늦게 도착하며 호스트의 처리 순서에 영향을 받으므로, 두 번 렌더링한 결과가 미세하게 다를 수 있습니다. 재현 가능한 렌더링이 필요하면 LINK를 끄세요.
+- 트랙을 복제하면 채널 번호도 함께 복사되어 동일한 스트립이 두 개 생깁니다.
+- `EEC Bus`에는 아직 전용 서밍 앰프 튜닝이 적용되어 있지 않습니다.
+- UI는 시스템 폰트를 사용합니다.
+- Windows 환경은 테스트되지 않았습니다.
 
-## License
+## 라이선스
 
-EEC is licensed under the GNU Affero General Public License v3.0 (AGPLv3). See
-[LICENSE](LICENSE) for the full text. EEC builds on JUCE 8 (used under AGPLv3)
-and eon-platform (MIT).
+EEC는 GNU Affero General Public License v3.0(AGPLv3) 라이선스를 따릅니다. 전문은 [LICENSE](LICENSE)를 참고하세요. EEC는 JUCE 8(AGPLv3)과 eon-platform(MIT)을 기반으로 빌드됩니다.
