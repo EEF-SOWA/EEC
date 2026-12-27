@@ -1,5 +1,7 @@
 # EEC 0.1.0
 
+**English** | [한국어](README.ko.md)
+
 EEC is an analog console summing emulation for macOS. It is two plug-ins: put
 `EEC` on every track and `EEC Bus` on the mix bus. Linked instances share one
 virtual console, so the level of each channel changes the headroom of the
