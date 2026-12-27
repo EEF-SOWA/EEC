@@ -1,14 +1,14 @@
-Started validating: /Users/sungha/Desktop/EON LLM wiki/EON Audio Plugin/EEC/build/EEC_Bus_artefacts/Release/VST3/EEC Bus.vst3
+Started validating: ~/Desktop/EON LLM wiki/EON Audio Plugin/EEC/build/EEC_Bus_artefacts/Release/VST3/EEC Bus.vst3
 Random seed: 0x3ce680f
 Validation started
 Strictness level: 10
 -----------------------------------------------------------------
-Starting tests in: pluginval / Scan for plugins located in: /Users/sungha/Desktop/EON LLM wiki/EON Audio Plugin/EEC/build/EEC_Bus_artefacts/Release/VST3/EEC Bus.vst3...
+Starting tests in: pluginval / Scan for plugins located in: ~/Desktop/EON LLM wiki/EON Audio Plugin/EEC/build/EEC_Bus_artefacts/Release/VST3/EEC Bus.vst3...
 Num plugins found: 1
 
 Testing plugin: VST3-EEC Bus-a97186a2-f730f820
 EEF LABs: EEC Bus v0.1.0
-Completed tests in pluginval / Scan for plugins located in: /Users/sungha/Desktop/EON LLM wiki/EON Audio Plugin/EEC/build/EEC_Bus_artefacts/Release/VST3/EEC Bus.vst3
+Completed tests in pluginval / Scan for plugins located in: ~/Desktop/EON LLM wiki/EON Audio Plugin/EEC/build/EEC_Bus_artefacts/Release/VST3/EEC Bus.vst3
 -----------------------------------------------------------------
 Starting tests in: pluginval / Open plugin (cold)...
 Completed tests in pluginval / Open plugin (cold)

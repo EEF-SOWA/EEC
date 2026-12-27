@@ -1,14 +1,14 @@
-Started validating: /Users/sungha/Desktop/EON LLM wiki/EON Audio Plugin/EEC/build/EEC_artefacts/Release/VST3/EEC.vst3
+Started validating: ~/Desktop/EON LLM wiki/EON Audio Plugin/EEC/build/EEC_artefacts/Release/VST3/EEC.vst3
 Random seed: 0x2b3eff3
 Validation started
 Strictness level: 10
 -----------------------------------------------------------------
-Starting tests in: pluginval / Scan for plugins located in: /Users/sungha/Desktop/EON LLM wiki/EON Audio Plugin/EEC/build/EEC_artefacts/Release/VST3/EEC.vst3...
+Starting tests in: pluginval / Scan for plugins located in: ~/Desktop/EON LLM wiki/EON Audio Plugin/EEC/build/EEC_artefacts/Release/VST3/EEC.vst3...
 Num plugins found: 1
 
 Testing plugin: VST3-EEC-7adba741-f730f821
 EEF LABs: EEC v0.1.0
-Completed tests in pluginval / Scan for plugins located in: /Users/sungha/Desktop/EON LLM wiki/EON Audio Plugin/EEC/build/EEC_artefacts/Release/VST3/EEC.vst3
+Completed tests in pluginval / Scan for plugins located in: ~/Desktop/EON LLM wiki/EON Audio Plugin/EEC/build/EEC_artefacts/Release/VST3/EEC.vst3
 -----------------------------------------------------------------
 Starting tests in: pluginval / Open plugin (cold)...
 Completed tests in pluginval / Open plugin (cold)
