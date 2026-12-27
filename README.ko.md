@@ -93,4 +93,4 @@ ctest --test-dir build --output-on-failure
 
 ## 라이선스
 
-아직 라이선스가 정해지지 않았으므로, 이 코드의 사용, 복제 또는 배포에 대한 권한은 부여되지 않습니다. EEC는 JUCE 8(AGPLv3 또는 상용 JUCE 라이선스)과 eon-platform(MIT)을 기반으로 빌드됩니다.
+EEC는 GNU Affero General Public License v3.0(AGPLv3) 라이선스를 따릅니다. 전문은 [LICENSE](LICENSE)를 참고하세요. EEC는 JUCE 8(AGPLv3)과 eon-platform(MIT)을 기반으로 빌드됩니다.

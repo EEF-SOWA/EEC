@@ -108,6 +108,6 @@ Checked on 2026-12-27 on an Apple silicon Mac:
 
 ## License
 
-No license has been chosen yet, so no permission to use, copy, or distribute
-this code is granted. EEC builds on JUCE 8 (AGPLv3 or a commercial JUCE license)
+EEC is licensed under the GNU Affero General Public License v3.0 (AGPLv3). See
+[LICENSE](LICENSE) for the full text. EEC builds on JUCE 8 (used under AGPLv3)
 and eon-platform (MIT).
