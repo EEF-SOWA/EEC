@@ -18,9 +18,9 @@ endif()
 
 function(eec_add_plugin target product code bundle isBus)
     juce_add_plugin(${target}
-        COMPANY_NAME "EEF LABs"
-        COMPANY_WEBSITE "https://eeflabs.com"
-        PLUGIN_MANUFACTURER_CODE EEFL
+        COMPANY_NAME "EON Audio"
+        COMPANY_WEBSITE "https://eon.audio"
+        PLUGIN_MANUFACTURER_CODE EONA
         PLUGIN_CODE ${code}
         BUNDLE_ID ${bundle}
         PRODUCT_NAME "${product}"
@@ -58,8 +58,8 @@ function(eec_add_plugin target product code bundle isBus)
             juce::juce_recommended_warning_flags)
 endfunction()
 
-eec_add_plugin(EEC     "EEC${_suffix}"     ${_chCode}  "com.eeflabs.eec${_idsuffix}"    0)
-eec_add_plugin(EEC_Bus "EEC Bus${_suffix}" ${_busCode} "com.eeflabs.eecbus${_idsuffix}" 1)
+eec_add_plugin(EEC     "EEC${_suffix}"     ${_chCode}  "audio.eon.eec${_idsuffix}"    0)
+eec_add_plugin(EEC_Bus "EEC Bus${_suffix}" ${_busCode} "audio.eon.eecbus${_idsuffix}" 1)
 
 # ---------------------------------------------------------------------------
 # Offscreen faceplate renderer. Not a product: it exists so the panel can be
